@@ -18,7 +18,8 @@ import androidx.test.core.app.ApplicationProvider
 import bw.ridingapp.rider.ui.MainActivity
 import bw.ridingapp.rider.util.Place
 import bw.ridingapp.rider.util.PlaceSearch
-import com.google.android.gms.maps.model.LatLng
+import bw.ridingapp.rider.util.LatLng
+import bw.ridingapp.rider.ui.home.MapConfig
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -61,6 +62,7 @@ class RiderUiTest {
         val app = ApplicationProvider.getApplicationContext<RiderApp>()
         app.getSharedPreferences("session", Context.MODE_PRIVATE).edit().clear().putString("server", TestBackend.baseUrl).commit()
         app.container.places = FakePlaces()
+        MapConfig.enabled = false // the native map can't run in this test environment
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 

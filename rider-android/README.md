@@ -27,7 +27,7 @@ Settings (in `local.properties`, which is not committed, or `gradle.properties`)
 | Setting | Purpose |
 |---|---|
 | `RIDER_API_URL` | Default server address. Testers can also change it on the sign-in screen (tap "Server" at the bottom). |
-| `MAPS_API_KEY` | Google Maps SDK for Android key. Without it the app still works but shows no map: the pickup comes from GPS or search. |
+| `MAP_STYLE_URL` | Map style. Default: free OpenFreeMap tiles (OpenStreetMap data), no key or account needed. |
 
 Address search uses the phone's built-in geocoder (no key, no cost), limited to Botswana.
 
@@ -55,7 +55,7 @@ RIDER_IT_ADMIN_PHONE=+26771559999 ./gradlew testDebugUnitTest
 
 ## Not done yet
 
-- Map with the driver's car icon and route line (needs the Maps key first)
+- Car icon and route line on the map
 - Push notifications when the app is closed (Firebase Cloud Messaging)
 - Saved places (home, work), scheduled rides, mobile money payments
 - Sharing a trip with family, SOS button

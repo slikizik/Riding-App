@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val home: HomeViewModel = viewModel(
                         key = "home-${container.session.refreshToken?.take(8)}",
-                        factory = viewModelFactory { initializer { HomeViewModel(container, bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) } },
+                        factory = viewModelFactory { initializer { HomeViewModel(container, bw.ridingapp.rider.ui.home.MapConfig.enabled) } },
                     )
                     when (screen) {
                         "history" -> HistoryScreen(api = { container.client.api }, onBack = { screen = "home" })

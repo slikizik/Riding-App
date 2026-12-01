@@ -15,8 +15,8 @@ import bw.ridingapp.rider.data.RealtimeEvent
 import bw.ridingapp.rider.data.Ride
 import bw.ridingapp.rider.data.RideStatus
 import bw.ridingapp.rider.data.apiCall
+import bw.ridingapp.rider.util.LatLng
 import bw.ridingapp.rider.util.Place
-import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

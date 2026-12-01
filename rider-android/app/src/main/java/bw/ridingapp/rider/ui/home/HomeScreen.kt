@@ -89,19 +89,9 @@ import bw.ridingapp.rider.data.RideStatus
 import bw.ridingapp.rider.ui.auth.ErrorText
 import bw.ridingapp.rider.ui.auth.PrimaryButton
 import bw.ridingapp.rider.util.Format
+import bw.ridingapp.rider.util.LatLng
 import bw.ridingapp.rider.util.Place
 import bw.ridingapp.rider.util.Places
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -109,8 +99,9 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(Places.GABORONE, 14f) }
-    var mapLoaded by remember { mutableStateOf(false) }
+    val map = remember { MapController() }
+    val mapOn = MapConfig.enabled
+    val density = androidx.compose.ui.platform.LocalDensity.current
     var hasLocation by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
@@ -134,14 +125,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
         else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    // The pin in the middle of the map picks the pickup point
-    LaunchedEffect(camera.isMoving, s.stage, mapLoaded) {
-        if (bw.ridingapp.rider.BuildConfig.MAPS_ENABLED && mapLoaded && !camera.isMoving && s.stage == Stage.PLAN) {
-            vm.onMapCenter(camera.position.target)
-        }
-    }
-
-    // Show the whole trip (or driver + pickup) once we know both ends
+    // Show the whole trip (or driver + where they're heading) once we know both ends
     val focus: List<LatLng> = when (s.stage) {
         Stage.CHOOSE -> listOfNotNull(s.pickup?.latLng, s.dropoff?.latLng)
         Stage.ON_RIDE -> {
@@ -151,20 +135,27 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
         }
         else -> emptyList()
     }
-    LaunchedEffect(focus, mapLoaded) {
-        if (!mapLoaded || focus.isEmpty()) return@LaunchedEffect
-        val update = if (focus.size == 1) CameraUpdateFactory.newLatLngZoom(focus[0], 16f)
-        else CameraUpdateFactory.newLatLngBounds(LatLngBounds.builder().apply { focus.forEach(::include) }.build(), 160)
-        runCatching { camera.animate(update, 600) }
+    LaunchedEffect(focus, map.ready) {
+        if (map.ready && focus.isNotEmpty()) map.fit(focus, with(density) { 72.dp.roundToPx() })
     }
 
-    // Jump to a pickup the rider searched for
-    LaunchedEffect(s.moveCameraTo, mapLoaded) {
+    // Jump to the rider's position or a pickup they searched for
+    LaunchedEffect(s.moveCameraTo, map.ready) {
         val target = s.moveCameraTo ?: return@LaunchedEffect
-        if (!bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) return@LaunchedEffect vm.cameraMoved()
-        if (!mapLoaded) return@LaunchedEffect
-        runCatching { camera.animate(CameraUpdateFactory.newLatLngZoom(target, 16f), 500) }
+        if (!mapOn) return@LaunchedEffect vm.cameraMoved()
+        if (!map.ready) return@LaunchedEffect
+        map.moveTo(target)
         vm.cameraMoved()
+    }
+
+    val markers = buildList {
+        val ride = s.ride
+        val pickup = ride?.pickup?.let { LatLng(it.lat, it.lng) } ?: s.pickup?.latLng.takeIf { s.stage != Stage.PLAN }
+        val dropoff = ride?.dropoff?.let { LatLng(it.lat, it.lng) } ?: s.dropoff?.latLng
+        if (s.stage == Stage.PLAN) s.myLocation?.let { add(MapMarker("me", it, "#1E88E5", 6f)) }
+        pickup?.let { add(MapMarker("pickup", it, "#2E7D5B")) }
+        dropoff?.let { add(MapMarker("dropoff", it, "#1B1B1F")) }
+        s.driverLocation?.let { add(MapMarker("driver", it, "#0B5FA5", 12f)) }
     }
 
     BackHandler(enabled = s.searchOpen) { vm.closeSearch() }
@@ -173,26 +164,19 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
     val maxPanelHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) {
+            if (!mapOn) {
                 NoMap(s)
-            } else GoogleMap(
-                modifier = Modifier.fillMaxSize(),
-                cameraPositionState = camera,
-                properties = MapProperties(isMyLocationEnabled = hasLocation),
-                uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false, mapToolbarEnabled = false),
-                onMapLoaded = { mapLoaded = true },
-            ) {
-                val ride = s.ride
-                val pickup = ride?.pickup?.let { LatLng(it.lat, it.lng) } ?: s.pickup?.latLng.takeIf { s.stage != Stage.PLAN }
-                val dropoff = ride?.dropoff?.let { LatLng(it.lat, it.lng) } ?: s.dropoff?.latLng
-                pickup?.let { Marker(state = remember(it) { MarkerState(it) }, title = "Pickup", icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)) }
-                dropoff?.let { Marker(state = remember(it) { MarkerState(it) }, title = "Drop-off") }
-                s.driverLocation?.let {
-                    Marker(state = remember(it) { MarkerState(it) }, title = "Your driver", icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE))
-                }
+            } else {
+                RideMap(
+                    controller = map,
+                    markers = markers,
+                    // The pin in the middle of the map picks the pickup point
+                    onCameraIdle = { center -> if (vm.state.value.stage == Stage.PLAN) vm.onMapCenter(center) },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
-            if (s.stage == Stage.PLAN && bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) {
+            if (s.stage == Stage.PLAN && mapOn) {
                 // Pin's tip sits on the map centre
                 Icon(
                     Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
@@ -202,7 +186,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
 
             Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 AccountMenu(vm.userName, vm.userPhone, onOpenHistory, vm::signOut)
-                if (s.stage == Stage.PLAN && hasLocation && bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) {
+                if (s.stage == Stage.PLAN && hasLocation && mapOn) {
                     SmallFloatingActionButton(onClick = { scope.launch { centerOnMe() } }, containerColor = MaterialTheme.colorScheme.surface) {
                         Icon(Icons.Filled.LocationOn, contentDescription = "My location")
                     }
@@ -271,7 +255,7 @@ private fun AccountMenu(name: String?, phone: String?, onOpenHistory: () -> Unit
 @Composable
 private fun PlanPanel(s: HomeState, vm: HomeViewModel) {
     Text(
-        if (bw.ridingapp.rider.BuildConfig.MAPS_ENABLED) "Move the map or tap below to set your pickup" else "Tap below to change your pickup",
+        if (MapConfig.enabled) "Move the map or tap below to set your pickup" else "Tap below to change your pickup",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { vm.openSearch(SearchTarget.PICKUP) }.padding(vertical = 6.dp)) {

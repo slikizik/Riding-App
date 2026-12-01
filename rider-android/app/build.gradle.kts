@@ -23,13 +23,15 @@ android {
         applicationId = "bw.ridingapp.rider"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${prop("RIDER_API_URL")}\"")
-        manifestPlaceholders["mapsApiKey"] = prop("MAPS_API_KEY")
-        // Without a key the Maps SDK can't load, so the app works without drawing a map
-        buildConfigField("boolean", "MAPS_ENABLED", prop("MAPS_API_KEY").isNotBlank().toString())
+        // Free OpenStreetMap tiles; set MAP_STYLE_URL to another MapLibre style to change the look
+        buildConfigField("String", "MAP_STYLE_URL", "\"${prop("MAP_STYLE_URL").ifBlank { "https://tiles.openfreemap.org/styles/liberty" }}\"")
+
+        // Phones only (ARM); keeps the APK small
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -95,7 +97,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
 
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    implementation("com.google.maps.android:maps-compose:6.12.2")
+    implementation("org.maplibre.gl:android-sdk:11.13.5")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")

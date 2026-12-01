@@ -4,10 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
+import android.location.LocationManager
 import android.os.Build
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
@@ -42,12 +42,22 @@ class Places(private val context: Context) : PlaceSearch {
 
     /** Current position, or null if location is off / permission missing / no fix in time */
     @SuppressLint("MissingPermission")
-    override suspend fun currentLocation(): LatLng? = runCatching {
-        withTimeoutOrNull(8_000) {
-            fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
-                ?: fused.lastLocation.await()
-        }?.let { LatLng(it.latitude, it.longitude) }
-    }.getOrNull()
+    override suspend fun currentLocation(): LatLng? {
+        val fromPlay = runCatching {
+            withTimeoutOrNull(8_000) {
+                fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
+                    ?: fused.lastLocation.await()
+            }
+        }.getOrNull()
+        // Phones without Google Play services (e.g. some Huawei models): ask Android directly
+        val loc = fromPlay ?: runCatching {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .mapNotNull { lm.getLastKnownLocation(it) }
+                .maxByOrNull { it.time }
+        }.getOrNull()
+        return loc?.let { LatLng(it.latitude, it.longitude) }
+    }
 
     override suspend fun search(query: String): List<Place> {
         if (query.isBlank() || !Geocoder.isPresent()) return emptyList()

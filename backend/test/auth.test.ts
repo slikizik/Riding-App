@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { query } from '../src/db.js';
+import { consoleSms } from '../src/services/sms.js';
 import { api, closeAll, lastCodeFor, login, nextPhone, resetData, startServer, type TestServer } from './helpers.js';
 
 let server: TestServer;
@@ -82,6 +83,30 @@ describe('phone sign-in', () => {
     await query(`UPDATE otp_codes SET expires_at = now() - interval '1 second'`);
     const r = await api(server.app, 'POST', '/v1/auth/otp/verify', { body: { phone, code: lastCodeFor(phone) } });
     expect(r.body.error.code).toBe('OTP_INVALID');
+  });
+});
+
+describe('test numbers (no SMS)', () => {
+  it('sign in with the fixed code and send no SMS', async () => {
+    const r1 = await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone: '71000001' } });
+    expect(r1.status).toBe(200);
+    expect(consoleSms.sent.find((m) => m.to === '+26771000001')).toBeUndefined();
+    const r2 = await api(server.app, 'POST', '/v1/auth/otp/verify', { body: { phone: '71000001', code: '482913' } });
+    expect(r2.status).toBe(200);
+    expect(r2.body.user.phone).toBe('+26771000001');
+  });
+
+  it('wrong codes still fail and count towards the attempt limit', async () => {
+    await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone: '+26771000002' } });
+    const r = await api(server.app, 'POST', '/v1/auth/otp/verify', { body: { phone: '+26771000002', code: '111111' } });
+    expect(r.body.error.code).toBe('OTP_INVALID');
+  });
+
+  it('the fixed code does not work for other numbers', async () => {
+    const phone = nextPhone();
+    await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone } });
+    const r = await api(server.app, 'POST', '/v1/auth/otp/verify', { body: { phone, code: '482913' } });
+    expect(r.status).toBe(400);
   });
 });
 

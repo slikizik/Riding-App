@@ -21,6 +21,9 @@ const schema = z.object({
   OTP_REQUESTS_PER_10_MIN: int(5),
   // Code checks allowed per IP address per 10 minutes
   OTP_VERIFY_PER_10_MIN: int(20),
+  // Testing without SMS: these numbers (comma-separated, any format) sign in with TEST_OTP_CODE
+  TEST_PHONES: z.string().default(''),
+  TEST_OTP_CODE: z.string().regex(/^\d{6}$/).optional(),
 
   DEFAULT_COUNTRY: z.string().length(2).default('BW'),
   CURRENCY: z.string().length(3).default('BWP'),
@@ -55,11 +58,18 @@ if (!parsed.success) {
 
 export const config = parsed.data;
 
+if (config.TEST_PHONES && !config.TEST_OTP_CODE) {
+  throw new Error('TEST_PHONES is set, so TEST_OTP_CODE (6 digits) must be set too');
+}
+
 if (config.NODE_ENV === 'production') {
   if (config.JWT_SECRET === 'dev-secret-change-me-please' || config.JWT_SECRET.startsWith('change-me')) {
     throw new Error('JWT_SECRET must be set to a strong random value in production');
   }
-  if (config.SMS_PROVIDER === 'console') {
+  if (config.SMS_PROVIDER === 'console' && !config.TEST_PHONES) {
     throw new Error('SMS_PROVIDER=console cannot be used in production (codes would only be logged)');
+  }
+  if (config.TEST_PHONES && config.TEST_OTP_CODE === '000000') {
+    throw new Error('Choose a less guessable TEST_OTP_CODE');
   }
 }

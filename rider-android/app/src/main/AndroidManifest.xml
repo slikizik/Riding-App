@@ -22,10 +22,6 @@
         android:theme="@style/Theme.Rider"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
 
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${mapsApiKey}" />
-
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

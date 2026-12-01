@@ -8,6 +8,12 @@ import { sms } from './sms.js';
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
+// Numbers that sign in with a fixed code and no SMS (testers, app store reviewers)
+const testPhones = new Set(
+  config.TEST_PHONES.split(',').map((p) => p.trim()).filter(Boolean).map((p) => normalizePhone(p)),
+);
+export const isTestPhone = (phone: string) => testPhones.has(phone);
+
 const hashCode = (phone: string, code: string) =>
   crypto.createHmac('sha256', config.JWT_SECRET).update(`${phone}:${code}`).digest('hex');
 
@@ -28,7 +34,8 @@ export async function requestOtp(rawPhone: string) {
   if (existing && Date.now() - existing.created_at.getTime() < RESEND_COOLDOWN_SECONDS * 1000) {
     throw new AppError(429, 'OTP_COOLDOWN', `Please wait ${RESEND_COOLDOWN_SECONDS} seconds before requesting another code`);
   }
-  const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+  const testNumber = isTestPhone(phone);
+  const code = testNumber ? config.TEST_OTP_CODE! : crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
   await query(
     `INSERT INTO otp_codes (phone, code_hash, expires_at, attempts, created_at)
      VALUES ($1, $2, now() + make_interval(secs => $3), 0, now())
@@ -36,7 +43,7 @@ export async function requestOtp(rawPhone: string) {
        attempts = 0, created_at = now()`,
     [phone, hashCode(phone, code), config.OTP_TTL_SECONDS],
   );
-  await sms.send(phone, `Your verification code is ${code}. It expires in ${Math.round(config.OTP_TTL_SECONDS / 60)} minutes.`);
+  if (!testNumber) await sms.send(phone, `Your verification code is ${code}. It expires in ${Math.round(config.OTP_TTL_SECONDS / 60)} minutes.`);
   return { phone, expiresInSeconds: config.OTP_TTL_SECONDS };
 }
 
