@@ -1,6 +1,6 @@
 /**
  * Makes a phone number an admin (creating the user if needed).
- *   npm run create-admin -- +27821234567 "Ops Team"
+ *   npm run create-admin -- 71234567 "Ops Team"
  * The admin then signs in with an SMS code like any other user.
  */
 import { pool, queryOne } from '../src/db.js';

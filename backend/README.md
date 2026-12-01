@@ -1,6 +1,7 @@
 # Ride-hailing backend
 
 API and real-time server for the rider app, driver app and admin panel.
+Set up for Botswana (pula, +267 mobile numbers, Gaborone time); launch city Gaborone.
 
 **Stack:** Node.js 22 + TypeScript, Fastify, Socket.IO, PostgreSQL 16 + PostGIS, Redis.
 
@@ -22,7 +23,7 @@ docker compose up -d postgres redis   # or use your own Postgres+PostGIS and Red
 cp .env.example .env
 npm install
 npm run migrate
-npm run create-admin -- 0821234567 "Your Name"
+npm run create-admin -- 71234567 "Your Name"
 npm run dev                            # http://localhost:3000/health
 ```
 
@@ -64,7 +65,7 @@ on the server.
 
 All endpoints are under `/v1`. Send `Authorization: Bearer <accessToken>` except for the auth endpoints.
 Errors look like `{"error": {"code": "RIDE_ALREADY_ACTIVE", "message": "..."}}`.
-Money is in minor units (cents): `4300` = R43.00.
+Money is in thebe (minor units): `4300` = P43.00.
 
 **Auth:** `POST /auth/otp/request {phone}` · `POST /auth/otp/verify {phone, code}` · `POST /auth/refresh {refreshToken}` · `POST /auth/logout {refreshToken}` · `GET /me` · `PATCH /me {name}`
 
@@ -90,16 +91,18 @@ On reconnect, apps should call `GET /rides/active` (and drivers `GET /drivers/me
 
 See `.env.example`. Settings to decide before launch:
 
-- `DEFAULT_COUNTRY`, `CURRENCY`: your market.
+- `DEFAULT_COUNTRY=BW`, `CURRENCY=BWP`, `TZ=Africa/Gaborone` are set. Sign-in accepts Botswana
+  mobile numbers in local format (`71 234 567`) and foreign mobiles in international format.
 - `SMS_PROVIDER`: `twilio` or `africastalking`, plus credentials.
 - `ROUTING_PROVIDER`: `google` (needs `GOOGLE_MAPS_API_KEY`) or `osrm` (self-hosted). The default
   `haversine` uses straight-line distance × 1.35 and is only for development.
 - `COMMISSION_PERCENT`: the platform's share.
-- Prices: the seeded prices are placeholders. Set real ones with `PUT /v1/admin/fare-configs/:class`.
+- Prices: the Gaborone prices (migration `002`) are placeholders: Economy P10 base + P5/km + P0.50/min,
+  minimum P25. Set real ones with `PUT /v1/admin/fare-configs/:class`.
 
 ## Not built yet
 
-- Card and mobile money payments (M-Pesa, MTN MoMo and others), and collecting commission from drivers paid in cash
+- Card and mobile money payments (in Botswana: Orange Money, Mascom MyZaka, BTC Smega), and collecting commission from drivers paid in cash
 - Driver document uploads (licence and vehicle photos) and background checks
 - Push notifications (FCM) for when the app is in the background
 - Scheduled rides, promo codes, cancellation fees, automatic surge pricing

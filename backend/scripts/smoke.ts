@@ -1,6 +1,6 @@
 /**
  * End-to-end check against a running server, using the real dispatcher loop and sockets.
- *   SMS_LOG=server.log BASE_URL=http://localhost:3000 ADMIN_PHONE=+27... npx tsx scripts/smoke.ts
+ *   SMS_LOG=server.log BASE_URL=http://localhost:3000 ADMIN_PHONE=+2677... npx tsx scripts/smoke.ts
  * Reads SMS codes from the server log, so the server must run with SMS_PROVIDER=console.
  */
 import fs from 'node:fs';
@@ -35,13 +35,13 @@ const step = (msg: string) => console.log(`✓ ${msg}`);
 const t0 = Date.now();
 
 const admin = await signIn(ADMIN_PHONE, 'Ops');
-const rider = await signIn('+27825550101', 'Thandi');
-const driver = await signIn('+27825550202', 'Sipho');
+const rider = await signIn('+26771550101', 'Thandi');
+const driver = await signIn('+26771550202', 'Sipho');
 step('three users signed in with SMS codes');
 
 await call('POST', '/v1/drivers/apply', driver.accessToken, {
   licenseNumber: 'DL-123456', vehicleMake: 'Toyota', vehicleModel: 'Corolla', vehicleColor: 'Silver',
-  vehiclePlate: 'CA 123-456', vehicleYear: 2020, vehicleClass: 'economy',
+  vehiclePlate: 'B 123 ABC', vehicleYear: 2020, vehicleClass: 'economy',
 });
 await call('POST', `/v1/admin/drivers/${driver.user.id}/approve`, admin.accessToken, {});
 step('driver applied and was approved by admin');
@@ -54,19 +54,19 @@ const connect = (token: string) =>
   });
 const driverSock = await connect(driver.accessToken);
 const riderSock = await connect(rider.accessToken);
-await driverSock.emitWithAck('driver:location', { lat: -33.926, lng: 18.425 });
+await driverSock.emitWithAck('driver:location', { lat: -24.656, lng: 25.9095 });
 await call('POST', '/v1/drivers/me/online', driver.accessToken);
 step('driver online over a live socket');
 
 const est = await call('POST', '/v1/rides/estimate', rider.accessToken, {
-  pickup: { lat: -33.9249, lng: 18.4241 }, dropoff: { lat: -33.9036, lng: 18.4207 },
+  pickup: { lat: -24.6553, lng: 25.9087 }, dropoff: { lat: -24.665, lng: 25.934 },
 });
-step(`estimate: ${est.options.map((o: any) => `${o.displayName} R${o.fare / 100}`).join(', ')}`);
+step(`estimate: ${est.options.map((o: any) => `${o.displayName} P${o.fare / 100}`).join(', ')}`);
 
 const offerP = new Promise<any>((r) => driverSock.once('ride:offer', r));
 const ride = await call('POST', '/v1/rides', rider.accessToken, {
-  pickup: { lat: -33.9249, lng: 18.4241, address: 'Greenmarket Square' },
-  dropoff: { lat: -33.9036, lng: 18.4207, address: 'V&A Waterfront' },
+  pickup: { lat: -24.6553, lng: 25.9087, address: 'Main Mall' },
+  dropoff: { lat: -24.665, lng: 25.934, address: 'Riverwalk Mall' },
   vehicleClass: 'economy', paymentMethod: 'cash',
 });
 const offer = await offerP;
@@ -78,7 +78,7 @@ let locations = 0;
 riderSock.on('driver:location', () => locations++);
 
 await call('POST', `/v1/rides/${ride.id}/accept`, driver.accessToken);
-for (let i = 0; i < 3; i++) await driverSock.emitWithAck('driver:location', { lat: -33.926 + i * 0.0003, lng: 18.425 });
+for (let i = 0; i < 3; i++) await driverSock.emitWithAck('driver:location', { lat: -24.656 + i * 0.0003, lng: 25.9095 });
 await call('POST', `/v1/rides/${ride.id}/arrived`, driver.accessToken);
 await call('POST', `/v1/rides/${ride.id}/start`, driver.accessToken);
 await call('POST', `/v1/rides/${ride.id}/complete`, driver.accessToken);
@@ -87,7 +87,7 @@ step(`rider phone received: ${updates.join(' → ')} and ${locations} live locat
 
 await call('POST', `/v1/rides/${ride.id}/rate`, rider.accessToken, { stars: 5, comment: 'Great driver' });
 const earn = await call('GET', '/v1/drivers/me/earnings', driver.accessToken);
-step(`rated; driver earnings today: R${earn.gross / 100} fare, R${earn.commission / 100} commission, R${earn.net / 100} net`);
+step(`rated; driver earnings today: P${earn.gross / 100} fare, P${earn.commission / 100} commission, P${earn.net / 100} net`);
 
 const stats = await call('GET', '/v1/admin/stats', admin.accessToken);
 step(`admin stats: ${JSON.stringify(stats.ridesByStatus)}, ${stats.driversOnline} driver online`);

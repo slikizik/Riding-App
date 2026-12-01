@@ -401,17 +401,17 @@ describe('rules and permissions', () => {
     const d = await login(app);
     await api(app, 'POST', '/v1/drivers/apply', {
       token: d.token,
-      body: { licenseNumber: 'LIC001', vehicleMake: 'VW', vehicleModel: 'Polo', vehicleColor: 'Blue', vehiclePlate: 'ca 1', vehicleClass: 'economy' },
+      body: { licenseNumber: 'LIC001', vehicleMake: 'VW', vehicleModel: 'Polo', vehicleColor: 'Blue', vehiclePlate: 'b 123  abc', vehicleClass: 'economy' },
     });
     expect((await api(app, 'POST', '/v1/drivers/me/online', { token: d.token })).status).toBe(403);
     const pending = await api(app, 'GET', '/v1/admin/drivers?status=pending', { token: admin.token });
     expect(pending.body.items.map((x: any) => x.userId)).toContain(d.user.id);
-    expect(pending.body.items[0].vehicle.plate).toBe('CA 1');
+    expect(pending.body.items[0].vehicle.plate).toBe('B 123 ABC');
   });
 
   it('the same car plate cannot be registered twice', async () => {
     const { app } = server;
-    const body = { licenseNumber: 'LIC001', vehicleMake: 'VW', vehicleModel: 'Polo', vehicleColor: 'Blue', vehiclePlate: 'CA 777', vehicleClass: 'economy' };
+    const body = { licenseNumber: 'LIC001', vehicleMake: 'VW', vehicleModel: 'Polo', vehicleColor: 'Blue', vehiclePlate: 'B 777 AAA', vehicleClass: 'economy' };
     const a = await login(app);
     const b = await login(app);
     expect((await api(app, 'POST', '/v1/drivers/apply', { token: a.token, body })).status).toBe(201);

@@ -37,9 +37,10 @@ describe('fares', () => {
   });
 
   it('estimates road distance and time without a routing service', () => {
-    const r = estimateRouteHaversine({ lat: -33.9249, lng: 18.4241 }, { lat: -33.9036, lng: 18.4207 });
-    expect(r.distanceM).toBeGreaterThan(2_900);
-    expect(r.distanceM).toBeLessThan(3_400);
+    // Main Mall to Riverwalk: ~2.8 km straight line, ~3.75 km by road
+    const r = estimateRouteHaversine({ lat: -24.6553, lng: 25.9087 }, { lat: -24.665, lng: 25.934 });
+    expect(r.distanceM).toBeGreaterThan(3_500);
+    expect(r.distanceM).toBeLessThan(4_000);
     expect(r.durationS).toBeGreaterThan(300);
   });
 });

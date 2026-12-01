@@ -60,7 +60,7 @@ export async function api(
 }
 
 let phoneCounter = 1000;
-export const nextPhone = () => `+2782555${String(phoneCounter++).padStart(4, '0')}`;
+export const nextPhone = () => `+267715${String(phoneCounter++).padStart(5, '0')}`;
 
 export function lastCodeFor(phone: string) {
   const msg = [...consoleSms.sent].reverse().find((m) => m.to === phone);
@@ -99,7 +99,7 @@ export async function onlineDriver(
       vehicleMake: 'Toyota',
       vehicleModel: 'Corolla',
       vehicleColor: 'White',
-      vehiclePlate: `CA ${plateCounter++}-000`,
+      vehiclePlate: `B ${plateCounter++} AAA`,
       vehicleYear: 2019,
       vehicleClass: opts.vehicleClass ?? 'economy',
     },
@@ -139,12 +139,12 @@ export function collect<T = any>(socket: Socket, event: string): T[] {
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// A few points in Cape Town for realistic distances
+// A few points in Gaborone for realistic distances
 export const PLACES = {
-  pickup: { lat: -33.9249, lng: 18.4241, address: 'Greenmarket Square' },
-  dropoff: { lat: -33.9036, lng: 18.4207, address: 'V&A Waterfront' },
-  near: { lat: -33.9260, lng: 18.4250 }, // ~150 m from pickup
-  mid: { lat: -33.9300, lng: 18.4300 }, // ~800 m
-  far: { lat: -33.9400, lng: 18.4400 }, // ~2.2 km
-  veryFar: { lat: -34.1, lng: 18.8 }, // outside dispatch radius
+  pickup: { lat: -24.6553, lng: 25.9087, address: 'Main Mall' },
+  dropoff: { lat: -24.665, lng: 25.934, address: 'Riverwalk Mall' },
+  near: { lat: -24.656, lng: 25.9095 }, // ~110 m from pickup
+  mid: { lat: -24.66, lng: 25.913 }, // ~700 m
+  far: { lat: -24.67, lng: 25.92 }, // ~2 km
+  veryFar: { lat: -24.4, lng: 25.5 }, // Molepolole direction, outside dispatch radius
 };

@@ -18,8 +18,8 @@ const schema = z.object({
   OTP_TTL_SECONDS: int(300),
   OTP_MAX_ATTEMPTS: int(5),
 
-  DEFAULT_COUNTRY: z.string().length(2).default('ZA'),
-  CURRENCY: z.string().length(3).default('ZAR'),
+  DEFAULT_COUNTRY: z.string().length(2).default('BW'),
+  CURRENCY: z.string().length(3).default('BWP'),
   COMMISSION_PERCENT: z.coerce.number().min(0).max(100).default(15),
 
   SMS_PROVIDER: z.enum(['console', 'twilio', 'africastalking']).default('console'),

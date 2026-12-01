@@ -15,16 +15,16 @@ beforeEach(resetData);
 describe('phone sign-in', () => {
   it('signs up a new user with an SMS code and accepts local number formats', async () => {
     const { app } = server;
-    const r1 = await api(app, 'POST', '/v1/auth/otp/request', { body: { phone: '082 555 0001' } });
+    const r1 = await api(app, 'POST', '/v1/auth/otp/request', { body: { phone: '71 555 001' } });
     expect(r1.status).toBe(200);
-    expect(r1.body.phone).toBe('+27825550001');
+    expect(r1.body.phone).toBe('+26771555001');
 
-    const code = lastCodeFor('+27825550001');
-    const r2 = await api(app, 'POST', '/v1/auth/otp/verify', { body: { phone: '+27 82 555 0001', code } });
+    const code = lastCodeFor('+26771555001');
+    const r2 = await api(app, 'POST', '/v1/auth/otp/verify', { body: { phone: '+267 71 555 001', code } });
     expect(r2.status).toBe(200);
     expect(r2.body.accessToken).toBeTruthy();
     expect(r2.body.refreshToken).toBeTruthy();
-    expect(r2.body.user.phone).toBe('+27825550001');
+    expect(r2.body.user.phone).toBe('+26771555001');
 
     const me = await api(app, 'GET', '/v1/me', { token: r2.body.accessToken });
     expect(me.body.id).toBe(r2.body.user.id);
@@ -34,6 +34,17 @@ describe('phone sign-in', () => {
     const r = await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone: '12345' } });
     expect(r.status).toBe(400);
     expect(r.body.error.code).toBe('INVALID_PHONE');
+  });
+
+  it('rejects landlines, which cannot receive SMS codes', async () => {
+    const r = await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone: '395 1234' } });
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('NOT_MOBILE');
+  });
+
+  it('accepts foreign mobile numbers in international format', async () => {
+    const r = await api(server.app, 'POST', '/v1/auth/otp/request', { body: { phone: '+27 82 555 0001' } });
+    expect(r.body.phone).toBe('+27825550001');
   });
 
   it('enforces a resend cooldown', async () => {
