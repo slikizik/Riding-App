@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { query } from '../db.js';
 import { parse } from '../lib/validate.js';
 import * as auth from '../services/auth.js';
@@ -8,7 +9,7 @@ import { authUser } from './guards.js';
 export async function authRoutes(app: FastifyInstance) {
   app.post(
     '/v1/auth/otp/request',
-    { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } },
+    { config: { rateLimit: { max: config.OTP_REQUESTS_PER_10_MIN, timeWindow: '10 minutes' } } },
     async (req) => {
       const { phone } = parse(z.object({ phone: z.string().min(5).max(20) }), req.body);
       return auth.requestOtp(phone);
@@ -17,7 +18,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post(
     '/v1/auth/otp/verify',
-    { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } },
+    { config: { rateLimit: { max: config.OTP_VERIFY_PER_10_MIN, timeWindow: '10 minutes' } } },
     async (req) => {
       const body = parse(z.object({ phone: z.string().min(5).max(20), code: z.string().regex(/^\d{6}$/) }), req.body);
       const { user, ...tokens } = await auth.verifyOtp(body.phone, body.code);

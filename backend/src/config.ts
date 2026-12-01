@@ -17,6 +17,10 @@ const schema = z.object({
   REFRESH_TOKEN_TTL_DAYS: int(60),
   OTP_TTL_SECONDS: int(300),
   OTP_MAX_ATTEMPTS: int(5),
+  // Code requests allowed per IP address per 10 minutes
+  OTP_REQUESTS_PER_10_MIN: int(5),
+  // Code checks allowed per IP address per 10 minutes
+  OTP_VERIFY_PER_10_MIN: int(20),
 
   DEFAULT_COUNTRY: z.string().length(2).default('BW'),
   CURRENCY: z.string().length(3).default('BWP'),
