@@ -73,6 +73,7 @@ export async function buildApp() {
   const adminDir = findProjectDir('admin');
   if (adminDir) {
     app.get('/admin', (_req, reply) => reply.redirect('/admin/'));
+    app.get('/', (_req, reply) => reply.redirect('/admin/'));
     app.get('/admin/*', async (req, reply) => {
       const rel = (req.params as { '*': string })['*'] || 'index.html';
       const file = path.normalize(path.join(adminDir, rel));

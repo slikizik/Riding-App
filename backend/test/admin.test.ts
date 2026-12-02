@@ -75,6 +75,9 @@ describe('admin website', () => {
     expect(res.body).toContain('admin.js');
     expect((await server.app.inject({ method: 'GET', url: '/admin/admin.js' })).headers['content-type']).toContain('javascript');
     expect((await server.app.inject({ method: 'GET', url: '/admin' })).statusCode).toBe(302);
+    const root = await server.app.inject({ method: 'GET', url: '/' });
+    expect(root.statusCode).toBe(302);
+    expect(root.headers.location).toBe('/admin/');
   });
 
   it("doesn't serve files outside the admin folder", async () => {
