@@ -485,6 +485,8 @@ export function buildOffer(r: RideRow, distanceToPickupM: number, expiresAt: Dat
   return {
     rideId: r.id,
     expiresAt,
+    // Phones' clocks can be off, so also say how long is left
+    expiresInSeconds: Math.max(0, Math.round((expiresAt.getTime() - Date.now()) / 1000)),
     distanceToPickupM,
     pickup: { lat: r.pickup_lat, lng: r.pickup_lng, address: r.pickup_address },
     dropoff: { lat: r.dropoff_lat, lng: r.dropoff_lng, address: r.dropoff_address },

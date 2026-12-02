@@ -74,6 +74,8 @@ describe('full trip', () => {
     expect(offer.fare).toBe(economyFare);
     expect(offer.rider.name).toBe('Thandi');
     expect(offer.distanceToPickupM).toBeLessThan(300);
+    expect(offer.expiresInSeconds).toBeGreaterThan(10);
+    expect(offer.expiresInSeconds).toBeLessThanOrEqual(15);
     expect(offer).not.toHaveProperty('rider.phone'); // no contact details before accepting
 
     // App reopened mid-offer: the offer can be fetched again

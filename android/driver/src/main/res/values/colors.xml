@@ -1,0 +1,4 @@
+<resources>
+    <!-- Darker than the rider app so drivers can tell the two apart -->
+    <color name="brand">#103B5C</color>
+</resources>
