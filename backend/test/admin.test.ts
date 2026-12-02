@@ -74,6 +74,7 @@ describe('admin website', () => {
     expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
     expect(res.body).toContain('admin.js');
     expect((await server.app.inject({ method: 'GET', url: '/admin/admin.js' })).headers['content-type']).toContain('javascript');
+    expect((await server.app.inject({ method: 'GET', url: '/admin/fonts/manrope.ttf' })).headers['content-type']).toBe('font/ttf');
     expect((await server.app.inject({ method: 'GET', url: '/admin' })).statusCode).toBe(302);
     const root = await server.app.inject({ method: 'GET', url: '/' });
     expect(root.statusCode).toBe(302);

@@ -63,6 +63,48 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Colour themes: the same six as the apps. Colours live in admin.css.
+  // ---------------------------------------------------------------------------
+  const THEMES = [
+    ['kalahari', 'Kalahari', '#b4441e'],
+    ['okavango', 'Okavango', '#0f766e'],
+    ['pula', 'Pula', '#1d4e89'],
+    ['jacaranda', 'Jacaranda', '#6d28d9'],
+    ['mopane', 'Mopane', '#e3a008'],
+    ['night', 'Night', '#15110d'],
+  ];
+  let theme = THEMES.some(([id]) => id === store.get('admin.theme')) ? store.get('admin.theme') : 'kalahari';
+  const applyTheme = () => { document.documentElement.dataset.theme = theme; };
+  applyTheme();
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  /** Row of colour swatches; the page restyles itself straight away */
+  function themePicker() {
+    const row = h('div', { class: 'themes', role: 'radiogroup', 'aria-label': 'Colour theme' });
+    const draw = () => row.replaceChildren(...THEMES.map(([id, name, color]) =>
+      h('button', {
+        type: 'button', class: `swatch${id === theme ? ' on' : ''}`, style: `background:${color}`,
+        title: name, 'aria-label': `${name} theme`, role: 'radio', 'aria-checked': String(id === theme),
+        onclick: () => {
+          theme = id;
+          store.set('admin.theme', id);
+          applyTheme();
+          draw();
+          if (mapInstance) render(); // the map draws its own colours
+        },
+      })));
+    draw();
+    return row;
+  }
+
+  /** Map-pin logo, built from fixed markup (no user data) */
+  function brandMark() {
+    const mark = h('span', { class: 'brand-mark', 'aria-hidden': 'true' });
+    mark.innerHTML = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+    return mark;
+  }
+
+  // ---------------------------------------------------------------------------
   // API with automatic sign-in refresh
   // ---------------------------------------------------------------------------
   let session = store.get('admin.session'); // { accessToken, refreshToken, user }
@@ -129,8 +171,9 @@
       const input = h('input', { type: 'tel', placeholder: '71 234 567', autocomplete: 'tel', required: true, value: phoneValue });
       const btn = h('button', { class: 'btn primary', type: 'submit' }, 'Send code');
       card.replaceChildren(
-        h('h1', {}, 'Riding admin'),
-        h('div', { class: 'sub' }, 'Sign in with an admin mobile number.'),
+        h('div', { class: 'brand' }, brandMark(), 'Riding admin'),
+        h('h1', {}, 'Welcome back'),
+        h('div', { class: 'sub' }, 'Sign in with an admin mobile number. We\'ll send you a code by SMS.'),
         err,
         h('label', {}, 'Mobile number', h('div', { class: 'phone' }, h('span', {}, '+267'), input)),
         btn,
@@ -180,7 +223,7 @@
     }
 
     phoneStep();
-    return h('div', { class: 'login' }, card);
+    return h('div', { class: 'login' }, card, themePicker());
   }
 
   // ---------------------------------------------------------------------------
@@ -213,14 +256,26 @@
     const { page } = route();
     return h('div', { class: 'shell' },
       h('nav', { class: 'side' },
-        h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, '●'), 'Riding admin'),
+        h('div', { class: 'brand' }, brandMark(), 'Riding admin'),
         h('div', { class: 'nav' }, PAGES.map(([id, label]) =>
           h('a', { href: `#/${id}`, class: page === id ? 'active' : '' }, label,
             id === 'drivers' && pendingCount > 0 ? h('span', { class: 'count', title: 'Waiting for approval' }, pendingCount) : null))),
         h('div', { class: 'side-foot' },
           h('div', { class: 'who' }, session.user.name || 'Admin', h('div', { class: 'sub' }, phone(session.user.phone))),
+          themeToggle(),
           h('button', { onclick: signOut }, 'Sign out'))),
       h('main', {}, content));
+  }
+
+  let themeOpen = false;
+  function themeToggle() {
+    const pop = h('div', { class: 'theme-pop', hidden: !themeOpen }, themePicker());
+    const btn = h('button', { 'aria-expanded': String(themeOpen), onclick: () => {
+      themeOpen = !themeOpen;
+      pop.hidden = !themeOpen;
+      btn.setAttribute('aria-expanded', String(themeOpen));
+    } }, 'Colour theme');
+    return [btn, pop];
   }
 
   async function render() {
@@ -291,22 +346,23 @@
         mapEl,
         h('div', { class: 'map-side' },
           h('div', { class: 'card legend' },
-            h('span', {}, h('span', { class: 'dot', style: 'background:#2e7d5b' }), 'Free driver'),
-            h('span', {}, h('span', { class: 'dot', style: 'background:#0b5fa5' }), 'Driver on a trip'),
-            h('span', {}, h('span', { class: 'dot', style: 'background:#f5a623' }), 'Rider waiting')),
+            h('span', {}, h('span', { class: 'dot free' }), 'Free driver'),
+            h('span', {}, h('span', { class: 'dot busy' }), 'Driver on a trip'),
+            h('span', {}, h('span', { class: 'dot waiting' }), 'Rider waiting')),
           list)));
 
     // The map needs to be in the page before it can draw
     setTimeout(() => {
       if (typeof maplibregl === 'undefined') { mapEl.replaceChildren(h('div', { class: 'empty' }, 'Map could not load.')); return; }
-      const map = new maplibregl.Map({ container: mapEl, style: 'https://tiles.openfreemap.org/styles/liberty', center: [25.912, -24.654], zoom: 12 });
+      const map = new maplibregl.Map({ container: mapEl, style: `https://tiles.openfreemap.org/styles/${theme === 'night' ? 'dark' : 'liberty'}`, center: [25.912, -24.654], zoom: 12 });
       mapInstance = map;
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
       map.on('load', async () => {
+        const c = { free: cssVar('--good'), busy: cssVar('--accent'), waiting: cssVar('--waiting'), ring: cssVar('--surface') };
         map.addSource('drivers', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
         map.addSource('waiting', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        map.addLayer({ id: 'waiting', type: 'circle', source: 'waiting', paint: { 'circle-radius': 7, 'circle-color': '#f5a623', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
-        map.addLayer({ id: 'drivers', type: 'circle', source: 'drivers', paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'busy'], '#0b5fa5', '#2e7d5b'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+        map.addLayer({ id: 'waiting', type: 'circle', source: 'waiting', paint: { 'circle-radius': 7, 'circle-color': c.waiting, 'circle-stroke-color': c.ring, 'circle-stroke-width': 2 } });
+        map.addLayer({ id: 'drivers', type: 'circle', source: 'drivers', paint: { 'circle-radius': 8, 'circle-color': ['case', ['get', 'busy'], c.busy, c.free], 'circle-stroke-color': c.ring, 'circle-stroke-width': 2 } });
         const popup = new maplibregl.Popup({ closeButton: false, offset: 10 });
         for (const layer of ['drivers', 'waiting']) {
           map.on('mouseenter', layer, (e) => {
