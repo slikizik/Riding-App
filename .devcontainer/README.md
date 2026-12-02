@@ -47,6 +47,8 @@ and code show in the terminal, or run `bash .devcontainer/start.sh` again to see
 | Stay on longer | github.com/settings/codespaces → **Default idle timeout** → up to 240 minutes |
 | See the server log (and SMS codes for numbers not on the test list) | `tail -f /tmp/ride-api.log` |
 | Change test numbers | edit `backend/.env`, then `bash .devcontainer/start.sh` |
+| Approve a driver (until the admin page exists) | `cd backend && npm run approve-driver -- 72345678; cd ..` |
+| Make someone admin / remove admin | `cd backend && npm run create-admin -- 71234567; cd ..` / `... create-admin -- --remove 71234567` |
 | Get the latest code | `git pull`, then `cd backend && npm run build && cd .. && bash .devcontainer/start.sh` |
 | Check free hours used | github.com/settings/billing |
 

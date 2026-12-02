@@ -8,8 +8,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/server.js",
     "migrate": "tsx src/migrate.ts",
-    "create-admin": "tsx scripts/create-admin.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "create-admin": "node dist/scripts/create-admin.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "approve-driver": "node dist/scripts/approve-driver.js"
   },
   "license": "ISC",
   "type": "module",

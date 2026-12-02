@@ -2,14 +2,37 @@
  * Makes a phone number an admin (creating the user if needed).
  *   npm run create-admin -- 71234567 "Ops Team"
  * The admin then signs in with an SMS code like any other user.
+ * Remove admin rights:  npm run create-admin -- --remove 71234567
  */
 import { pool, queryOne } from '../src/db.js';
-import { normalizePhone } from '../src/lib/phone.js';
+import { normalizePhone as parsePhone } from '../src/lib/phone.js';
 
-const [rawPhone, name] = process.argv.slice(2);
+// Plain message instead of a stack trace for a mistyped number
+function normalizePhone(raw: string) {
+  try {
+    return parsePhone(raw);
+  } catch {
+    console.error(`"${raw}" isn't a valid mobile number`);
+    process.exit(1);
+  }
+}
+
+const args = process.argv.slice(2);
+const remove = args[0] === '--remove';
+const [rawPhone, name] = remove ? args.slice(1) : args;
 if (!rawPhone) {
-  console.error('Usage: npm run create-admin -- <phone> [name]');
+  console.error('Usage: npm run create-admin -- <phone> [name]    (or --remove <phone>)');
   process.exit(1);
+}
+
+if (remove) {
+  const res = await queryOne<{ id: string }>(
+    'UPDATE users SET is_admin = false, updated_at = now() WHERE phone = $1 RETURNING id',
+    [normalizePhone(rawPhone)],
+  );
+  console.log(res ? `No longer an admin: ${normalizePhone(rawPhone)}` : 'No user with that number');
+  await pool.end();
+  process.exit(0);
 }
 
 const phone = normalizePhone(rawPhone);

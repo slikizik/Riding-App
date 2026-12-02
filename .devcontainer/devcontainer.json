@@ -12,7 +12,7 @@
   "portsAttributes": {
     "3000": { "label": "API", "onAutoForward": "silent" }
   },
-  "postCreateCommand": "cd backend && npm ci --no-audit --no-fund && npm run build",
+  "postCreateCommand": "sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; cd backend && npm ci --no-audit --no-fund && npm run build",
   "postStartCommand": "bash .devcontainer/start.sh --background",
   "customizations": {
     "codespaces": { "openFiles": [".devcontainer/README.md"] }
