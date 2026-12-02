@@ -1,0 +1,20 @@
+{
+  // GitHub Codespaces: runs the backend with its database and Redis, for testing the apps.
+  // See .devcontainer/README.md
+  "name": "Riding App backend",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "API", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "cd backend && npm ci --no-audit --no-fund && npm run build",
+  "postStartCommand": "bash .devcontainer/start.sh --background",
+  "customizations": {
+    "codespaces": { "openFiles": [".devcontainer/README.md"] }
+  }
+}
