@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { query } from '../db.js';
 import { parse } from '../lib/validate.js';
 import * as auth from '../services/auth.js';
+import { registerToken, removeToken } from '../services/push.js';
 import { authUser } from './guards.js';
 
 export async function authRoutes(app: FastifyInstance) {
@@ -39,6 +40,21 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.get('/v1/me', async (req) => auth.toUserDto(await authUser(req)));
+
+  // The app's Firebase token, so we can notify the phone when the app is closed
+  app.post('/v1/me/push-token', async (req) => {
+    const user = await authUser(req);
+    const body = parse(z.object({ token: z.string().min(10).max(4096), app: z.enum(['rider', 'driver']) }), req.body);
+    await registerToken(user.id, body.token, body.app);
+    return { ok: true };
+  });
+
+  app.delete('/v1/me/push-token', async (req) => {
+    const user = await authUser(req);
+    const body = parse(z.object({ token: z.string().min(10).max(4096) }), req.body);
+    await removeToken(user.id, body.token);
+    return { ok: true };
+  });
 
   app.patch('/v1/me', async (req) => {
     const user = await authUser(req);

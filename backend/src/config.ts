@@ -41,6 +41,10 @@ const schema = z.object({
   OSRM_URL: z.string().optional(),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
 
+  // Push notifications (Firebase Cloud Messaging). Service account key as JSON, base64 or a file path.
+  FCM_SERVICE_ACCOUNT: z.string().optional(),
+  FCM_API_URL: z.string().default('https://fcm.googleapis.com'),
+
   DISPATCH_TICK_MS: int(1000),
   DISPATCH_RADIUS_M: int(5000),
   OFFER_TIMEOUT_SECONDS: int(15),

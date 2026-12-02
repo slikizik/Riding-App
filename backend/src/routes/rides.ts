@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { latLng, parse, place, uuidParam } from '../lib/validate.js';
 import { listActiveFareConfigs } from '../services/pricing.js';
+import { getRouteWithGeometry } from '../services/routing.js';
 import * as rides from '../services/rides.js';
 import { authDriver, authUser } from './guards.js';
 
@@ -9,6 +10,18 @@ export async function rideRoutes(app: FastifyInstance) {
   app.get('/v1/vehicle-classes', async () =>
     (await listActiveFareConfigs()).map((c) => ({ vehicleClass: c.vehicle_class, displayName: c.display_name, seats: c.seats })),
   );
+
+  /** Road route between two points, for drawing on the map */
+  app.get('/v1/route', async (req) => {
+    await authUser(req);
+    const point = z.string().regex(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/).transform((s) => {
+      const [lat, lng] = s.split(',').map(Number);
+      return { lat, lng };
+    }).pipe(latLng);
+    const q = parse(z.object({ from: point, to: point }), req.query);
+    const r = await getRouteWithGeometry(q.from, q.to);
+    return { distanceM: r.distanceM, durationS: r.durationS, provider: r.provider, coordinates: r.coordinates ?? null };
+  });
 
   // ---- Rider ----
   app.post('/v1/rides/estimate', async (req) => {

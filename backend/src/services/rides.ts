@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { haversineMeters } from '../lib/geo.js';
 import type { LatLng } from '../lib/validate.js';
 import * as locations from './locations.js';
+import { notifyDriverRiderCancelled, notifyOfferRevoked, notifyRider, type RiderEvent } from './notifications.js';
 import { emitToUser, Events } from './notify.js';
 import { calculateFare, commissionFor, getFareConfig, listActiveFareConfigs } from './pricing.js';
 import { getRoute } from './routing.js';
@@ -185,10 +186,15 @@ export async function listRides(userId: string, as: 'rider' | 'driver', limit: n
   return rows.map((r) => toRideDto(r, as));
 }
 
-/** Notifies rider and driver that a ride changed */
-export async function broadcastRide(rideId: string) {
+/**
+ * Notifies rider and driver that a ride changed (live connection), and sends a push
+ * notification for the events that matter when the app is closed.
+ */
+export async function broadcastRide(rideId: string, push: { rider?: RiderEvent; riderCancelledDriver?: string | null } = {}) {
   const r = await loadRide(rideId);
   if (!r) return;
+  if (push.rider) notifyRider(r, push.rider);
+  if (push.riderCancelledDriver) notifyDriverRiderCancelled(push.riderCancelledDriver, rideId);
   emitToUser(r.rider_id, Events.RIDE_UPDATED, await withDriverLocation(r, 'rider'));
   if (r.driver_id) emitToUser(r.driver_id, Events.RIDE_UPDATED, toRideDto(r, 'driver'));
 }
@@ -308,9 +314,12 @@ export async function cancelByRider(rideId: string, riderId: string, reason?: st
     await logEvent(c, rideId, 'cancelled_by_rider', riderId, { reason, previousStatus: r.status });
     return { driverId: r.driver_id, revokedDrivers };
   });
-  for (const d of revokedDrivers) emitToUser(d, Events.RIDE_OFFER_REVOKED, { rideId, reason: 'cancelled' });
+  for (const d of revokedDrivers) {
+    emitToUser(d, Events.RIDE_OFFER_REVOKED, { rideId, reason: 'cancelled' });
+    notifyOfferRevoked(d, rideId);
+  }
   if (driverId) await locations.clearActiveRide(driverId);
-  await broadcastRide(rideId);
+  await broadcastRide(rideId, { riderCancelledDriver: driverId });
   return getRide(rideId, riderId);
 }
 
@@ -372,7 +381,7 @@ export async function accept(rideId: string, driverId: string) {
     return r.rider_id;
   });
   await locations.setActiveRide(driverId, rideId, riderId);
-  await broadcastRide(rideId);
+  await broadcastRide(rideId, { rider: 'driver_assigned' });
   return getRide(rideId, driverId);
 }
 
@@ -423,7 +432,9 @@ export async function advance(rideId: string, driverId: string, action: keyof ty
     await logEvent(c, rideId, t.to, driverId);
   });
   if (action === 'complete') await locations.clearActiveRide(driverId);
-  await broadcastRide(rideId);
+  await broadcastRide(rideId, {
+    rider: action === 'arrived' ? 'driver_arrived' : action === 'complete' ? 'completed' : undefined,
+  });
   return getRide(rideId, driverId);
 }
 
@@ -465,7 +476,7 @@ export async function cancelByDriver(rideId: string, driverId: string, opts: { r
   });
   await locations.clearActiveRide(driverId);
   emitToUser(driverId, Events.RIDE_OFFER_REVOKED, { rideId, reason: 'driver_cancelled' });
-  await broadcastRide(rideId);
+  await broadcastRide(rideId, { rider: opts.riderNoShow ? 'rider_no_show' : 'driver_dropped' });
   return getRide(rideId, riderId);
 }
 

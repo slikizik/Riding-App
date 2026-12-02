@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { io as ioClient, type Socket } from 'socket.io-client';
@@ -30,10 +32,11 @@ export async function startServer(): Promise<TestServer> {
 
 export async function resetData() {
   await query(
-    `TRUNCATE ride_events, ratings, payments, ride_offers, rides, drivers, refresh_tokens, otp_codes, users CASCADE`,
+    `TRUNCATE push_tokens, ride_events, ratings, payments, ride_offers, rides, drivers, refresh_tokens, otp_codes, users CASCADE`,
   );
-  // Restore default prices in case a test changed them
+  // Restore the standard Gaborone prices in case a test changed them
   await query(`UPDATE fare_configs SET surge_multiplier = 1, is_active = true`);
+  await query(fs.readFileSync(path.join(import.meta.dirname, '../migrations/002_botswana_prices.sql'), 'utf8'));
   await redis.flushdb();
   consoleSms.sent.length = 0;
 }
@@ -46,7 +49,7 @@ export async function closeAll() {
 /** Small typed wrapper around app.inject */
 export async function api(
   app: FastifyInstance,
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   opts: { token?: string; body?: unknown } = {},
 ) {

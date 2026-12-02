@@ -13,6 +13,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
+COPY admin ./admin
 EXPOSE 3000
 # Runs pending migrations, then starts the API
 CMD ["sh", "-c", "node dist/src/migrate.js && node dist/src/server.js"]

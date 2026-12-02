@@ -52,13 +52,55 @@ export async function adminRoutes(app: FastifyInstance) {
   /** Online drivers and their positions, for a live map */
   app.get('/v1/admin/drivers/online', async () => {
     const ids = await locations.onlineDriverIds();
+    const info = ids.length
+      ? await query<{ user_id: string; name: string | null; phone: string; vehicle_plate: string; vehicle_class: string; vehicle_make: string; vehicle_model: string; vehicle_color: string }>(
+          `SELECT d.user_id, u.name, u.phone, d.vehicle_plate, d.vehicle_class, d.vehicle_make, d.vehicle_model, d.vehicle_color
+           FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.user_id = ANY($1)`,
+          [ids],
+        )
+      : [];
+    const byId = new Map(info.map((i) => [i.user_id, i]));
     const items = await Promise.all(
-      ids.map(async (id) => ({ driverId: id, location: await locations.getLocation(id), activeRide: await locations.getActiveRide(id) })),
+      ids.map(async (id) => {
+        const d = byId.get(id);
+        return {
+          driverId: id,
+          name: d?.name ?? null,
+          phone: d?.phone ?? null,
+          vehicle: d ? `${d.vehicle_color} ${d.vehicle_make} ${d.vehicle_model}` : null,
+          plate: d?.vehicle_plate ?? null,
+          vehicleClass: d?.vehicle_class ?? null,
+          location: await locations.getLocation(id),
+          activeRide: await locations.getActiveRide(id),
+        };
+      }),
     );
     return { items };
   });
 
   // ---- Users ----
+  app.get('/v1/admin/users', async (req) => {
+    const q = parse(
+      z.object({
+        search: z.string().trim().optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(50),
+        offset: z.coerce.number().int().min(0).default(0),
+      }),
+      req.query,
+    );
+    const items = await query(
+      `SELECT u.id, u.phone, u.name, u.is_admin AS "isAdmin", u.is_blocked AS "isBlocked", u.rating_avg AS rating,
+         u.rating_count AS "ratingCount", u.created_at AS "createdAt", d.status AS "driverStatus",
+         (SELECT count(*) FROM rides r WHERE r.rider_id = u.id) AS "ridesAsRider",
+         (SELECT count(*) FROM rides r WHERE r.driver_id = u.id AND r.status = 'completed') AS "tripsAsDriver"
+       FROM users u LEFT JOIN drivers d ON d.user_id = u.id
+       WHERE ($1::text IS NULL OR u.phone ILIKE '%' || $1 || '%' OR u.name ILIKE '%' || $1 || '%')
+       ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`,
+      [q.search || null, q.limit, q.offset],
+    );
+    return { items };
+  });
+
   for (const [action, blocked] of [
     ['block', true],
     ['unblock', false],
@@ -70,6 +112,7 @@ export async function adminRoutes(app: FastifyInstance) {
       if (blocked) {
         await drivers.goOffline(id);
         await query('UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [id]);
+        await query('DELETE FROM push_tokens WHERE user_id = $1', [id]);
       }
       return { ok: true };
     });
@@ -82,6 +125,8 @@ export async function adminRoutes(app: FastifyInstance) {
         status: z
           .enum(['searching', 'driver_assigned', 'driver_arrived', 'in_progress', 'completed', 'cancelled', 'no_drivers'])
           .optional(),
+        /** true: rides not finished yet (searching, on the way, waiting, on trip) */
+        active: z.enum(['true', 'false']).optional(),
         limit: z.coerce.number().int().min(1).max(100).default(50),
         offset: z.coerce.number().int().min(0).default(0),
       }),
@@ -89,8 +134,9 @@ export async function adminRoutes(app: FastifyInstance) {
     );
     const ids = await query<{ id: string }>(
       `SELECT id FROM rides WHERE ($1::ride_status IS NULL OR status = $1)
+         AND ($4::boolean IS NOT TRUE OR status IN ('searching', 'driver_assigned', 'driver_arrived', 'in_progress'))
        ORDER BY requested_at DESC LIMIT $2 OFFSET $3`,
-      [q.status ?? null, q.limit, q.offset],
+      [q.status ?? null, q.limit, q.offset, q.active === 'true'],
     );
     const rows = (await Promise.all(ids.map((r) => loadRide(r.id)))).filter(Boolean) as RideRow[];
     return { items: rows.map((r) => toRideDto(r, 'admin')) };

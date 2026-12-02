@@ -4,6 +4,9 @@ import Fastify from 'fastify';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { AppError } from './lib/errors.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { CONTENT_TYPES, findProjectDir } from './lib/static.js';
 import { redis } from './redis.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
@@ -65,6 +68,38 @@ export async function buildApp() {
     await redis.ping();
     return { ok: true };
   });
+
+  // Admin website (backend/admin): plain files, talks to the /v1/admin API from the same address
+  const adminDir = findProjectDir('admin');
+  if (adminDir) {
+    app.get('/admin', (_req, reply) => reply.redirect('/admin/'));
+    app.get('/admin/*', async (req, reply) => {
+      const rel = (req.params as { '*': string })['*'] || 'index.html';
+      const file = path.normalize(path.join(adminDir, rel));
+      const type = CONTENT_TYPES[path.extname(file)];
+      if (!file.startsWith(adminDir + path.sep) || !type || !fs.existsSync(file)) {
+        return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+      }
+      reply
+        .header('Content-Type', type)
+        .header('Cache-Control', 'no-cache')
+        .header('X-Frame-Options', 'DENY')
+        .header('Referrer-Policy', 'no-referrer')
+        .header(
+          'Content-Security-Policy',
+          [
+            "default-src 'self'",
+            "script-src 'self' https://cdn.jsdelivr.net",
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+            "img-src 'self' data: blob: https://tiles.openfreemap.org",
+            "connect-src 'self' https://tiles.openfreemap.org",
+            "worker-src blob:",
+            "frame-ancestors 'none'",
+          ].join('; '),
+        );
+      return reply.send(fs.readFileSync(file));
+    });
+  }
 
   await app.register(authRoutes);
   await app.register(rideRoutes);

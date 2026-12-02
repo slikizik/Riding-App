@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { pool, query, queryOne } from '../db.js';
 import * as locations from './locations.js';
+import { notifyOffer, notifyOfferRevoked } from './notifications.js';
 import { emitToUser, Events } from './notify.js';
 import { broadcastRide, buildOffer, loadRide, logEvent, type RideStatus } from './rides.js';
 
@@ -30,7 +31,10 @@ async function expireOffers() {
      WHERE status = 'pending' AND expires_at < now() - ${ACCEPT_GRACE}
      RETURNING ride_id, driver_id`,
   );
-  for (const o of expired) emitToUser(o.driver_id, Events.RIDE_OFFER_REVOKED, { rideId: o.ride_id, reason: 'expired' });
+  for (const o of expired) {
+    emitToUser(o.driver_id, Events.RIDE_OFFER_REVOKED, { rideId: o.ride_id, reason: 'expired' });
+    notifyOfferRevoked(o.driver_id, o.ride_id);
+  }
 }
 
 async function timeoutSearches() {
@@ -67,8 +71,11 @@ async function timeoutSearches() {
   } finally {
     client.release();
   }
-  for (const o of revoked) emitToUser(o.driver_id, Events.RIDE_OFFER_REVOKED, { rideId: o.ride_id, reason: 'cancelled' });
-  for (const id of timedOut) await broadcastRide(id);
+  for (const o of revoked) {
+    emitToUser(o.driver_id, Events.RIDE_OFFER_REVOKED, { rideId: o.ride_id, reason: 'cancelled' });
+    notifyOfferRevoked(o.driver_id, o.ride_id);
+  }
+  for (const id of timedOut) await broadcastRide(id, { rider: 'no_drivers' });
 }
 
 async function offerWaitingRides() {
@@ -156,7 +163,11 @@ async function offerRide(rideId: string) {
 
   if (offer) {
     const r = await loadRide(rideId);
-    if (r) emitToUser(offer.driverId, Events.RIDE_OFFER, buildOffer(r, offer.distanceM, offer.expiresAt));
+    if (r) {
+      const payload = buildOffer(r, offer.distanceM, offer.expiresAt);
+      emitToUser(offer.driverId, Events.RIDE_OFFER, payload);
+      notifyOffer(offer.driverId, payload);
+    }
   }
 }
 
