@@ -3,6 +3,8 @@ package bw.ridingapp.driver
 import android.app.Application
 import bw.ridingapp.core.CoreContainer
 import bw.ridingapp.core.HasContainer
+import bw.ridingapp.core.push.FirebaseConfig
+import bw.ridingapp.core.push.Push
 import bw.ridingapp.core.ui.map.MapConfig
 import bw.ridingapp.driver.data.DriverApi
 import bw.ridingapp.driver.data.driver
@@ -18,6 +20,10 @@ class DriverApp : Application(), HasContainer {
     override fun onCreate() {
         super.onCreate()
         MapConfig.styleUrl = BuildConfig.MAP_STYLE_URL
+        Push.init(
+            this,
+            FirebaseConfig(BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_SENDER_ID),
+        )
         Alerts.createChannels(this)
         container = DriverContainer(this)
     }

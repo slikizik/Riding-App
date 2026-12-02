@@ -14,6 +14,9 @@ import bw.ridingapp.core.data.RateRequest
 import bw.ridingapp.core.data.RealtimeEvent
 import bw.ridingapp.core.data.Ride
 import bw.ridingapp.core.data.RideStatus
+import bw.ridingapp.core.data.RouteTracker
+import bw.ridingapp.core.push.Push
+import bw.ridingapp.core.util.HeadingTracker
 import bw.ridingapp.core.data.apiCall
 import bw.ridingapp.core.util.LatLng
 import bw.ridingapp.core.util.Place
@@ -21,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -53,6 +58,10 @@ data class HomeState(
     val selectedClass: String? = null,
     val ride: Ride? = null,
     val driverLocation: LatLng? = null,
+    /** Direction the driver's car is facing, for the car icon */
+    val driverBearing: Float? = null,
+    /** Road line to show: the trip while choosing, then the driver's way to you, then to the destination */
+    val route: List<LatLng>? = null,
     val loading: Boolean = false,
     val error: String? = null,
 ) {
@@ -83,8 +92,15 @@ class HomeViewModel(private val c: AppContainer, private val mapsEnabled: Boolea
 
     private var searchJob: Job? = null
     private var describeJob: Job? = null
+    private val routes = RouteTracker(c.client, viewModelScope)
+    private val heading = HeadingTracker()
 
     init {
+        viewModelScope.launch { Push.register(c.client, "rider") }
+        viewModelScope.launch { routes.route.collect { r -> _state.update { it.copy(route = r) } } }
+        viewModelScope.launch {
+            _state.map(::routeEnds).distinctUntilChanged().collect { (from, to) -> routes.update(from, to) }
+        }
         c.realtime.connect()
         viewModelScope.launch { c.realtime.events.collect(::onEvent) }
         viewModelScope.launch { refreshActive(); _state.update { it.copy(restoring = false) } }
@@ -106,7 +122,9 @@ class HomeViewModel(private val c: AppContainer, private val mapsEnabled: Boolea
             }
             is RealtimeEvent.DriverMoved -> {
                 if (_state.value.ride?.id == e.location.rideId) {
-                    _state.update { it.copy(driverLocation = LatLng(e.location.lat, e.location.lng)) }
+                    val pos = LatLng(e.location.lat, e.location.lng)
+                    val bearing = heading.update(pos, e.location.heading)
+                    _state.update { it.copy(driverLocation = pos, driverBearing = bearing) }
                 }
             }
             // Driver-app events; never sent to riders
@@ -115,12 +133,29 @@ class HomeViewModel(private val c: AppContainer, private val mapsEnabled: Boolea
     }
 
     private fun applyRide(ride: Ride) {
+        if (_state.value.ride?.id != ride.id) heading.reset()
+        val fresh = ride.driverLocation?.let { l -> LatLng(l.lat, l.lng) }
+        val bearing = fresh?.let { heading.update(it, ride.driverLocation?.heading) }
         _state.update {
             it.copy(
                 ride = ride,
-                driverLocation = ride.driverLocation?.let { l -> LatLng(l.lat, l.lng) }
-                    ?: it.driverLocation.takeIf { _ -> ride.status in RideStatus.ACTIVE && ride.driver != null },
+                driverLocation = fresh ?: it.driverLocation.takeIf { _ -> ride.status in RideStatus.ACTIVE && ride.driver != null },
+                driverBearing = bearing ?: it.driverBearing,
             )
+        }
+    }
+
+    /** Which two points the road line should connect right now */
+    private fun routeEnds(s: HomeState): Pair<LatLng?, LatLng?> {
+        val r = s.ride
+        val pickup = r?.pickup?.let { LatLng(it.lat, it.lng) } ?: s.pickup?.latLng
+        val dropoff = r?.dropoff?.let { LatLng(it.lat, it.lng) } ?: s.dropoff?.latLng
+        return when {
+            s.stage == Stage.CHOOSE -> pickup to dropoff
+            s.stage != Stage.ON_RIDE || r == null -> null to null
+            r.status == RideStatus.DRIVER_ASSIGNED -> s.driverLocation to pickup
+            r.status == RideStatus.IN_PROGRESS -> (s.driverLocation ?: pickup) to dropoff
+            else -> pickup to dropoff // searching, or driver waiting at pickup
         }
     }
 
@@ -279,6 +314,7 @@ class HomeViewModel(private val c: AppContainer, private val mapsEnabled: Boolea
 
     fun signOut() {
         viewModelScope.launch {
+            Push.unregister(c.client)
             c.session.refreshToken?.let { runCatching { apiCall { c.client.auth.logout(bw.ridingapp.core.data.RefreshRequest(it)) } } }
             c.realtime.disconnect()
             c.session.clear()

@@ -34,6 +34,17 @@ the apps can't connect. For launch, use a server that's always on (see `deploy/o
 6. On each phone: open the app → tap **Server** at the bottom of the sign-in screen →
    enter the address → **Save**. Sign in with a test number and the code.
 
+## Admin website
+
+Open the server address followed by **/admin** in a browser (e.g.
+`https://xxxx-3000.app.github.dev/admin`) and sign in with your admin number and the test code.
+It shows today's numbers, a live map of drivers and waiting riders, drivers to approve, rides,
+users (block/unblock) and prices.
+
+## Push notifications
+
+Off until you add a Firebase key: see [docs/push-notifications.md](../docs/push-notifications.md).
+
 ## Next times
 
 Open the same codespace from **github.com/codespaces** (don't create a new one: a new one
@@ -47,9 +58,9 @@ and code show in the terminal, or run `bash .devcontainer/start.sh` again to see
 | Stay on longer | github.com/settings/codespaces → **Default idle timeout** → up to 240 minutes |
 | See the server log (and SMS codes for numbers not on the test list) | `tail -f /tmp/ride-api.log` |
 | Change test numbers | edit `backend/.env`, then `bash .devcontainer/start.sh` |
-| Approve a driver (until the admin page exists) | `cd backend && npm run approve-driver -- 72345678; cd ..` |
+| Approve a driver from the terminal (or use the admin website) | `cd backend && npm run approve-driver -- 72345678; cd ..` |
 | Make someone admin / remove admin | `cd backend && npm run create-admin -- 71234567; cd ..` / `... create-admin -- --remove 71234567` |
-| Get the latest code | `git pull`, then `cd backend && npm run build && cd .. && bash .devcontainer/start.sh` |
+| Get the latest code | `git pull`, then `bash .devcontainer/start.sh` (it rebuilds by itself) |
 | Check free hours used | github.com/settings/billing |
 
 Stop the codespace when you're done testing (github.com/codespaces → ⋯ → Stop) to save

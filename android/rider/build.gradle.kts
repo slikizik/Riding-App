@@ -15,6 +15,28 @@ val localProps = Properties().apply {
 fun prop(name: String): String =
     localProps.getProperty(name) ?: (project.findProperty(name) as String?) ?: ""
 
+// Firebase project values for this app, from google-services.json (in android/ or this folder).
+// Without the file they're empty and push notifications stay off. See android/README.md.
+@Suppress("UNCHECKED_CAST")
+fun firebaseValues(packageName: String): Map<String, String> {
+    val file = listOf(project.file("google-services.json"), rootProject.file("google-services.json")).firstOrNull { it.exists() }
+        ?: return emptyMap()
+    val json = groovy.json.JsonSlurper().parse(file) as Map<String, Any?>
+    val info = json["project_info"] as? Map<String, Any?> ?: return emptyMap()
+    val client = (json["client"] as? List<Map<String, Any?>>)?.firstOrNull { c ->
+        val ci = c["client_info"] as? Map<String, Any?>
+        (ci?.get("android_client_info") as? Map<String, Any?>)?.get("package_name") == packageName
+    } ?: return emptyMap()
+    val clientInfo = client["client_info"] as Map<String, Any?>
+    val apiKey = (client["api_key"] as? List<Map<String, Any?>>)?.firstOrNull()?.get("current_key") as? String ?: ""
+    return mapOf(
+        "FIREBASE_APP_ID" to (clientInfo["mobilesdk_app_id"] as? String ?: ""),
+        "FIREBASE_API_KEY" to apiKey,
+        "FIREBASE_PROJECT_ID" to (info["project_id"] as? String ?: ""),
+        "FIREBASE_SENDER_ID" to (info["project_number"] as? String ?: ""),
+    )
+}
+
 android {
     namespace = "bw.ridingapp.rider"
     compileSdk = 36
@@ -23,12 +45,17 @@ android {
         applicationId = "bw.ridingapp.rider"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${prop("API_URL")}\"")
         // Free OpenStreetMap tiles; set MAP_STYLE_URL to another MapLibre style to change the look
         buildConfigField("String", "MAP_STYLE_URL", "\"${prop("MAP_STYLE_URL").ifBlank { "https://tiles.openfreemap.org/styles/liberty" }}\"")
+
+        val firebase = firebaseValues("bw.ridingapp.rider")
+        listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID").forEach {
+            buildConfigField("String", it, "\"${firebase[it] ?: ""}\"")
+        }
 
         // Phones only (ARM); keeps the APK small
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

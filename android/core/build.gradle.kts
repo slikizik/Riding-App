@@ -19,6 +19,10 @@ android {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.testLogging { events("passed", "skipped", "failed") } }
+    }
 }
 
 dependencies {
@@ -36,6 +40,9 @@ dependencies {
 
     api("com.google.android.gms:play-services-location:21.3.0")
     api("org.maplibre.gl:android-sdk:11.13.5")
+    // Push notifications; switched on only when the app has a Firebase config (see android/README.md)
+    api("com.google.firebase:firebase-messaging:24.1.2")
+    api("androidx.lifecycle:lifecycle-process:2.9.4")
 
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
@@ -48,4 +55,9 @@ dependencies {
     }
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.json:json:20250517")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("androidx.test:core:1.7.0")
 }

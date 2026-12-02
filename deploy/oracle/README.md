@@ -86,6 +86,11 @@ Open the rider app → tap **Server** at the bottom of the sign-in screen → en
 | Back up the database | `sudo -u postgres pg_dump ride > backup-$(date +%F).sql` |
 
 Notes:
+- **Admin website:** your server address followed by `/admin`.
+- **Road routes:** add `ROUTING_PROVIDER=osrm` and `OSRM_URL=https://router.project-osrm.org` to
+  `/etc/ride/backend.env` for testing. Before launch, run your own OSRM (free software) with the
+  Botswana map instead; the public server is for light use only.
+- **Push notifications:** see `docs/push-notifications.md`.
 - The address uses **sslip.io**, a free service that turns the IP into a web address with a real
   HTTPS certificate. With your own domain, point it at the IP and run the setup with
   `sudo DOMAIN=api.yourdomain.co.bw bash deploy/oracle/setup.sh`.

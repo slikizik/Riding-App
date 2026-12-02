@@ -121,12 +121,20 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        hasLocation = granted.values.any { it }
+        hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (hasLocation) scope.launch { centerOnMe() }
     }
     LaunchedEffect(Unit) {
         if (hasLocation) centerOnMe()
-        else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        // Location to find you; notifications so you hear when your driver arrives with the app closed
+        val missing = buildList {
+            if (!hasLocation) { add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION) }
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
     }
 
     // Show the whole trip (or driver + where they're heading) once we know both ends
@@ -159,7 +167,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
         if (s.stage == Stage.PLAN) s.myLocation?.let { add(MapMarker("me", it, "#1E88E5", 6f)) }
         pickup?.let { add(MapMarker("pickup", it, "#2E7D5B")) }
         dropoff?.let { add(MapMarker("dropoff", it, "#1B1B1F")) }
-        s.driverLocation?.let { add(MapMarker("driver", it, "#0B5FA5", 12f)) }
+        s.driverLocation?.let { add(MapMarker("driver", it, "#0B5FA5", car = true, bearing = s.driverBearing)) }
     }
 
     BackHandler(enabled = s.searchOpen) { vm.closeSearch() }
@@ -174,6 +182,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
                 RideMap(
                     controller = map,
                     markers = markers,
+                    route = s.route,
                     // The pin in the middle of the map picks the pickup point
                     onCameraIdle = { center -> if (vm.state.value.stage == Stage.PLAN) vm.onMapCenter(center) },
                     modifier = Modifier.fillMaxSize(),

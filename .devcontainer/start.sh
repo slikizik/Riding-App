@@ -43,15 +43,35 @@ COMMISSION_PERCENT=15
 SMS_PROVIDER=console
 TEST_PHONES="$TEST_PHONES"
 TEST_OTP_CODE=$(shuf -i 100000-999999 -n 1)
-ROUTING_PROVIDER=haversine
+ROUTING_PROVIDER=osrm
+OSRM_URL=https://router.project-osrm.org
 ADMIN_PHONE="$ADMIN_PHONE"
 EOF
   echo "Saved backend/.env"
 fi
 
+# Settings added in later versions, filled in for codespaces set up before them
+if grep -q '^ROUTING_PROVIDER=haversine' "$ENV_FILE"; then
+  # Road routes and road distances from the free public OSRM server (fine for testing)
+  sed -i 's#^ROUTING_PROVIDER=haversine#ROUTING_PROVIDER=osrm\nOSRM_URL=https://router.project-osrm.org#' "$ENV_FILE"
+  echo "Switched on road routes (OSRM)"
+fi
+if [ -f firebase-service-account.json ] && ! grep -q '^FCM_SERVICE_ACCOUNT=' "$ENV_FILE"; then
+  echo "FCM_SERVICE_ACCOUNT=firebase-service-account.json" >> "$ENV_FILE"
+  echo "Switched on push notifications (found backend/firebase-service-account.json)"
+fi
+
 set -a; . "./$ENV_FILE"; set +a
 
-[ -f dist/src/server.js ] || { echo "Building..."; npm ci --no-audit --no-fund --loglevel=error && npm run build --silent; }
+# Install and build when the code changed (e.g. after git pull)
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  echo "Installing libraries..."
+  npm ci --no-audit --no-fund --loglevel=error
+fi
+if [ ! -f dist/src/server.js ] || [ -n "$(find src scripts package.json -newer dist/src/server.js -print -quit)" ]; then
+  echo "Building..."
+  npm run build --silent
+fi
 
 echo "Waiting for the database..."
 for i in $(seq 1 30); do
@@ -88,6 +108,8 @@ echo
 echo "=============================================================="
 echo " Server address for the apps:  $URL"
 [ -n "$PUBLIC_NOTE" ] && echo " Make it reachable:$PUBLIC_NOTE"
+echo " Admin website:  $URL/admin"
 echo " Test numbers sign in with code:  $TEST_OTP_CODE"
+if [ -n "${FCM_SERVICE_ACCOUNT:-}" ]; then echo " Push notifications: on"; else echo " Push notifications: off (see .devcontainer/README.md)"; fi
 echo " Log (codes for other numbers too):  tail -f $LOG"
 echo "=============================================================="

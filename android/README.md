@@ -35,6 +35,14 @@ Both talk to the backend in `../backend` over HTTPS and Socket.IO.
 Both apps reconnect by themselves, refresh expired sign-ins, and reload the current state
 whenever they come back to the foreground.
 
+## Map and notifications
+
+- Map: free OpenStreetMap tiles (OpenFreeMap). The driver shows as a car that turns with the
+  direction of travel; the road route is drawn as a line (from the server's `/v1/route`).
+- Push notifications: when the apps are closed, drivers get ride requests and riders get trip
+  updates. Needs a Firebase project: put `google-services.json` in `android/` (not committed) and
+  build. Without it the apps work, just without push. See [docs/push-notifications.md](../docs/push-notifications.md).
+
 ## Build
 
 Needs JDK 17+ and the Android SDK (platform 36).
@@ -79,7 +87,5 @@ Shared test helpers (playing the other side: rider, driver or admin) are in `tes
 
 ## Not done yet
 
-- Car icon and route line on the map
-- Push notifications when the app is fully closed (Firebase Cloud Messaging)
 - Driver document photos (licence, car) in the application
 - Saved places, scheduled rides, mobile money payments, trip sharing, SOS button

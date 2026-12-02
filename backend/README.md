@@ -13,7 +13,9 @@ Set up for Botswana (pula, +267 mobile numbers, Gaborone time); launch city Gabo
 | Riders | Fare estimates per vehicle class, request ride, live driver tracking, cancel, rate, history |
 | Drivers | Apply with vehicle details, admin approval, go online/offline, receive offers, accept/decline, arrive → start → complete, drop a ride, report rider no-show, earnings |
 | Dispatch | Nearest suitable driver first, one offer at a time, 15 s to respond, automatic hand-over to the next driver, search timeout |
-| Admin | Approve/reject/suspend drivers, block users, edit prices and surge, ride audit trail, online-driver map data, stats |
+| Admin | Website at `/admin`: today's numbers, live map, approve/reject/suspend drivers, rides with timeline, block users, edit prices |
+| Notifications | Push via Firebase Cloud Messaging when the apps are closed: ride requests to drivers, trip updates to riders (set `FCM_SERVICE_ACCOUNT`) |
+| Maps | `GET /v1/route` returns the road line between two points (OSRM or Google), cached two minutes |
 | Payments | Cash, with platform commission tracked per ride. Card and mobile money can plug in later. |
 
 ## Run locally
@@ -73,7 +75,9 @@ Money is in thebe (minor units): `4300` = P43.00.
 
 **Driver:** `POST /drivers/apply {...vehicle}` · `GET /drivers/me` · `POST /drivers/me/online` · `POST /drivers/me/offline` · `POST /drivers/me/location {lat, lng, heading?, speed?}` · `GET /drivers/me/offer` · `GET /drivers/me/earnings?from&to` · `POST /rides/:id/accept|decline|arrived|start|complete` · `POST /rides/:id/cancel {reason?, riderNoShow?}`
 
-**Admin:** `GET /admin/drivers?status&search` · `POST /admin/drivers/:id/approve|reject|suspend {reason?}` · `GET /admin/drivers/online` · `POST /admin/users/:id/block|unblock` · `GET /admin/rides?status` · `GET /admin/rides/:id` · `GET /admin/fare-configs` · `PUT /admin/fare-configs/:class` · `GET /admin/stats?from&to`
+**Push:** `POST /me/push-token {token, app}` · `DELETE /me/push-token {token}` · **Route:** `GET /route?from=lat,lng&to=lat,lng`
+
+**Admin:** `GET /admin/users?search` · `GET /admin/drivers?status&search` · `POST /admin/drivers/:id/approve|reject|suspend {reason?}` · `GET /admin/drivers/online` · `POST /admin/users/:id/block|unblock` · `GET /admin/rides?status` · `GET /admin/rides/:id` · `GET /admin/fare-configs` · `PUT /admin/fare-configs/:class` · `GET /admin/stats?from&to`
 
 **Socket.IO:** connect with `auth: { token: accessToken }`.
 
@@ -94,8 +98,12 @@ See `.env.example`. Settings to decide before launch:
 - `DEFAULT_COUNTRY=BW`, `CURRENCY=BWP`, `TZ=Africa/Gaborone` are set. Sign-in accepts Botswana
   mobile numbers in local format (`71 234 567`) and foreign mobiles in international format.
 - `SMS_PROVIDER`: `twilio` or `africastalking`, plus credentials.
-- `ROUTING_PROVIDER`: `google` (needs `GOOGLE_MAPS_API_KEY`) or `osrm` (self-hosted). The default
-  `haversine` uses straight-line distance × 1.35 and is only for development.
+- `ROUTING_PROVIDER`: `osrm` or `google` (needs `GOOGLE_MAPS_API_KEY`). The default `haversine`
+  uses straight-line distance × 1.35 and is only for development. For testing, `OSRM_URL` can be
+  the free public server `https://router.project-osrm.org` (light use only); before launch, run
+  your own OSRM with the Botswana map (see `deploy/oracle/README.md`).
+- `FCM_SERVICE_ACCOUNT`: Firebase service account key (JSON, base64 or file path) for push
+  notifications. See `../docs/push-notifications.md`.
 - `COMMISSION_PERCENT`: the platform's share.
 - Prices: the Gaborone prices (migration `002`) are placeholders: Economy P10 base + P5/km + P0.50/min,
   minimum P25. Set real ones with `PUT /v1/admin/fare-configs/:class`.
@@ -104,7 +112,5 @@ See `.env.example`. Settings to decide before launch:
 
 - Card and mobile money payments (in Botswana: Orange Money, Mascom MyZaka, BTC Smega), and collecting commission from drivers paid in cash
 - Driver document uploads (licence and vehicle photos) and background checks
-- Push notifications (FCM) for when the app is in the background
 - Scheduled rides, promo codes, cancellation fees, automatic surge pricing
 - SOS button and trip sharing
-- Admin web panel UI (the API for it is done)

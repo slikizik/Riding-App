@@ -3,7 +3,10 @@ package bw.ridingapp.rider
 import android.app.Application
 import bw.ridingapp.core.CoreContainer
 import bw.ridingapp.core.HasContainer
+import bw.ridingapp.core.push.FirebaseConfig
+import bw.ridingapp.core.push.Push
 import bw.ridingapp.core.ui.map.MapConfig
+import bw.ridingapp.rider.push.TripAlerts
 import bw.ridingapp.rider.data.RiderApi
 import bw.ridingapp.rider.data.rider
 
@@ -15,6 +18,11 @@ class RiderApp : Application(), HasContainer {
     override fun onCreate() {
         super.onCreate()
         MapConfig.styleUrl = BuildConfig.MAP_STYLE_URL
+        TripAlerts.createChannel(this)
+        Push.init(
+            this,
+            FirebaseConfig(BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_SENDER_ID),
+        )
         container = AppContainer(this)
     }
 }

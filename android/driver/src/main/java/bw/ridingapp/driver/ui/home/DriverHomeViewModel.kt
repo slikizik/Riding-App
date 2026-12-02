@@ -11,6 +11,9 @@ import bw.ridingapp.core.data.RealtimeEvent
 import bw.ridingapp.core.data.RefreshRequest
 import bw.ridingapp.core.data.Ride
 import bw.ridingapp.core.data.RideStatus
+import bw.ridingapp.core.data.RouteTracker
+import bw.ridingapp.core.push.Push
+import bw.ridingapp.core.util.HeadingTracker
 import bw.ridingapp.core.data.apiCall
 import bw.ridingapp.core.util.LatLng
 import bw.ridingapp.driver.DriverContainer
@@ -18,6 +21,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -29,6 +34,10 @@ data class DriverState(
     val restoring: Boolean = true,
     val online: Boolean = false,
     val myLocation: LatLng? = null,
+    /** Direction of travel, for the car icon */
+    val myBearing: Float? = null,
+    /** Road line: to the pickup, then to the drop-off */
+    val route: List<LatLng>? = null,
     val offer: Offer? = null,
     /** Seconds left to answer the offer */
     val offerSecondsLeft: Int = 0,
@@ -71,13 +80,25 @@ class DriverHomeViewModel(private val c: DriverContainer) : ViewModel() {
     val userPhone get() = c.session.userPhone
 
     private var countdown: Job? = null
+    private val routes = RouteTracker(c.client, viewModelScope)
+    private val heading = HeadingTracker()
     /** Bumped whenever the driver goes online/offline, so a slower refresh can't undo it */
     private var onlineVersion = 0
 
     init {
+        viewModelScope.launch { Push.register(c.client, "driver") }
         c.realtime.connect()
         viewModelScope.launch { c.realtime.events.collect(::onEvent) }
-        viewModelScope.launch { c.tracker.location.collect { loc -> _state.update { it.copy(myLocation = loc) } } }
+        viewModelScope.launch {
+            c.tracker.location.collect { loc ->
+                val bearing = loc?.let { heading.update(it) }
+                _state.update { it.copy(myLocation = loc, myBearing = bearing ?: it.myBearing) }
+            }
+        }
+        viewModelScope.launch { routes.route.collect { r -> _state.update { it.copy(route = r) } } }
+        viewModelScope.launch {
+            _state.map(::routeEnds).distinctUntilChanged().collect { (from, to) -> routes.update(from, to) }
+        }
         viewModelScope.launch {
             refresh()
             _state.update { it.copy(restoring = false) }
@@ -164,6 +185,19 @@ class DriverHomeViewModel(private val c: DriverContainer) : ViewModel() {
     fun onAppResumed() {
         c.realtime.connect()
         refresh()
+    }
+
+    /** Which two points the road line should connect right now */
+    private fun routeEnds(s: DriverState): Pair<LatLng?, LatLng?> {
+        val r = s.ride
+        val o = s.offer
+        return when {
+            r != null && r.status == RideStatus.DRIVER_ARRIVED -> LatLng(r.pickup.lat, r.pickup.lng) to LatLng(r.dropoff.lat, r.dropoff.lng)
+            r != null && r.status == RideStatus.IN_PROGRESS -> s.myLocation to LatLng(r.dropoff.lat, r.dropoff.lng)
+            r != null -> s.myLocation to LatLng(r.pickup.lat, r.pickup.lng)
+            o != null -> s.myLocation to LatLng(o.pickup.lat, o.pickup.lng)
+            else -> null to null
+        }
     }
 
     // ---- Online / offline ----
@@ -293,6 +327,7 @@ class DriverHomeViewModel(private val c: DriverContainer) : ViewModel() {
         viewModelScope.launch {
             runCatching { apiCall { c.api.goOffline() } }
             c.tracker.stop()
+            Push.unregister(c.client)
             c.session.refreshToken?.let { runCatching { apiCall { c.client.auth.logout(RefreshRequest(it)) } } }
             c.realtime.disconnect()
             c.session.clear()

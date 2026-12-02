@@ -2,3 +2,5 @@ node_modules
 dist
 .env
 dump.rdb
+# Firebase server key: secret, never commit
+firebase-service-account*.json

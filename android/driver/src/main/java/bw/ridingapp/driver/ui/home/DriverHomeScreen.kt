@@ -146,7 +146,11 @@ fun DriverHomeScreen(vm: DriverHomeViewModel, onOpenEarnings: () -> Unit) {
         if (map.ready && focus.isNotEmpty()) map.fit(focus, with(density) { 72.dp.roundToPx() })
     }
     val markers = buildList {
-        s.myLocation?.let { add(MapMarker("me", it, "#0B5FA5", 11f)) }
+        s.myLocation?.let {
+            // A car while working, a dot while offline
+            if (s.online || s.ride != null) add(MapMarker("me", it, "#0B5FA5", car = true, bearing = s.myBearing))
+            else add(MapMarker("me", it, "#0B5FA5", 11f))
+        }
         val pickup = ride?.pickup ?: offer?.pickup
         val dropoff = ride?.dropoff ?: offer?.dropoff
         pickup?.let { add(MapMarker("pickup", LatLng(it.lat, it.lng), "#2E7D5B")) }
@@ -157,7 +161,7 @@ fun DriverHomeScreen(vm: DriverHomeViewModel, onOpenEarnings: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (MapConfig.enabled) {
-                RideMap(controller = map, markers = markers, onCameraIdle = {}, modifier = Modifier.fillMaxSize())
+                RideMap(controller = map, markers = markers, onCameraIdle = {}, modifier = Modifier.fillMaxSize(), route = s.route)
             } else {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
             }
