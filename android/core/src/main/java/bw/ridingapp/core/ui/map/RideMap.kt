@@ -1,5 +1,9 @@
 package bw.ridingapp.core.ui.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,11 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import bw.ridingapp.core.ui.theme.Ride
+import bw.ridingapp.core.ui.theme.toHex
 import bw.ridingapp.core.util.LatLng
 import bw.ridingapp.core.util.Places
 import org.maplibre.android.MapLibre
@@ -24,30 +32,29 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.SymbolLayer
-import org.maplibre.geojson.LineString
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import org.maplibre.android.geometry.LatLng as MlLatLng
 
-/** Map on/off switch: off in builds without a map style, and in screen tests (no native map there) */
+/** Map settings, set by the app at start-up */
 object MapConfig {
-    /** Set by the app at start-up */
+    /** Map style for light themes */
     var styleUrl: String = ""
+    /** Map style for the dark theme (falls back to [styleUrl]) */
+    var darkStyleUrl: String = ""
     /** Off in screen tests (the native map can't run there) */
     var enabled: Boolean = true
         get() = field && styleUrl.isNotBlank()
+
+    fun styleFor(dark: Boolean) = if (dark && darkStyleUrl.isNotBlank()) darkStyleUrl else styleUrl
 }
 
 /**
@@ -93,8 +100,8 @@ private const val SOURCE = "markers"
 private const val ROUTE = "route"
 private const val CAR_IMAGE = "car"
 
-/** A small car seen from above, pointing up, drawn once in code (no image files needed) */
-internal fun carBitmap(density: Float): Bitmap {
+/** A small car seen from above, pointing up, in the theme's accent colour */
+internal fun carBitmap(density: Float, body: Int = android.graphics.Color.parseColor("#B4441E")): Bitmap {
     val w = (22 * density).toInt()
     val h = (44 * density).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -103,24 +110,62 @@ internal fun carBitmap(density: Float): Bitmap {
     val r = 6 * density
     val inset = 1.5f * density
     // Body with a white outline so it shows on any map colour
-    p.color = Color.WHITE
+    p.color = android.graphics.Color.WHITE
     c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r + inset, r + inset, p)
-    p.color = Color.parseColor("#0B5FA5")
+    p.color = body
     c.drawRoundRect(RectF(inset, inset, w - inset, h - inset), r, r, p)
     // Windscreen (front, at the top) and rear window
-    p.color = Color.parseColor("#BFE3FF")
+    p.color = android.graphics.Color.parseColor("#DDEFFA")
     c.drawRoundRect(RectF(w * 0.18f, h * 0.22f, w * 0.82f, h * 0.38f), 3 * density, 3 * density, p)
-    p.color = Color.parseColor("#8CC8F0")
+    p.color = android.graphics.Color.parseColor("#B9DDF2")
     c.drawRoundRect(RectF(w * 0.22f, h * 0.70f, w * 0.78f, h * 0.82f), 3 * density, 3 * density, p)
     // Headlights
-    p.color = Color.parseColor("#FFE082")
+    p.color = android.graphics.Color.parseColor("#FFE082")
     c.drawCircle(w * 0.3f, h * 0.1f, 1.8f * density, p)
     c.drawCircle(w * 0.7f, h * 0.1f, 1.8f * density, p)
     return bmp
 }
 
+/** Adds our sources and layers to a freshly loaded style */
+private fun installLayers(style: Style, density: Float, accent: Color) {
+    style.addImage(CAR_IMAGE, carBitmap(density, accent.toArgb()))
+    style.addSource(GeoJsonSource(ROUTE))
+    style.addLayer(
+        LineLayer("$ROUTE-layer", ROUTE).withProperties(
+            PropertyFactory.lineColor(accent.toHex()),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineOpacity(0.85f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addSource(GeoJsonSource(SOURCE))
+    style.addLayer(
+        CircleLayer("$SOURCE-layer", SOURCE)
+            .withFilter(Expression.eq(Expression.get("car"), Expression.literal(false)))
+            .withProperties(
+                PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
+                PropertyFactory.circleRadius(Expression.get("radius")),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
+                PropertyFactory.circleStrokeWidth(3f),
+            ),
+    )
+    style.addLayer(
+        SymbolLayer("$SOURCE-cars", SOURCE)
+            .withFilter(Expression.eq(Expression.get("car"), Expression.literal(true)))
+            .withProperties(
+                PropertyFactory.iconImage(CAR_IMAGE),
+                PropertyFactory.iconRotate(Expression.get("bearing")),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            ),
+    )
+}
+
 /**
- * OpenStreetMap-based map (MapLibre + OpenFreeMap tiles): free, no API key.
+ * OpenStreetMap-based map (MapLibre + OpenFreeMap tiles): free, no API key. Follows the app
+ * theme: the car and route in its accent colour, a dark map for the dark theme.
  * [onCameraIdle] fires when the map stops moving, with the point at its centre.
  */
 @Composable
@@ -131,10 +176,15 @@ fun RideMap(
     modifier: Modifier = Modifier,
     /** Road to follow, drawn as a line under the markers */
     route: List<LatLng>? = null,
+    accent: Color = Ride.colors.accent,
+    dark: Boolean = Ride.colors.dark,
 ) {
     val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val idle by rememberUpdatedState(onCameraIdle)
+    val currentAccent by rememberUpdatedState(accent)
+    var loadedStyle by remember { mutableStateOf<String?>(null) }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -163,59 +213,38 @@ fun RideMap(
         }
     }
 
-    DisposableEffect(mapView) {
+    // First load, and a new map style when switching between light and dark themes
+    val wantedStyle = MapConfig.styleFor(dark)
+    LaunchedEffect(wantedStyle) {
+        if (loadedStyle == wantedStyle) return@LaunchedEffect
         mapView.getMapAsync { map ->
-            map.uiSettings.apply {
-                isRotateGesturesEnabled = false
-                isTiltGesturesEnabled = false
-                isCompassEnabled = false
+            if (controller.map == null) {
+                map.uiSettings.apply {
+                    isRotateGesturesEnabled = false
+                    isTiltGesturesEnabled = false
+                    isCompassEnabled = false
+                }
+                map.cameraPosition = CameraPosition.Builder().target(Places.GABORONE.toMl()).zoom(14.0).build()
+                map.addOnCameraIdleListener {
+                    map.cameraPosition.target?.let { idle(LatLng(it.latitude, it.longitude)) }
+                }
             }
-            map.cameraPosition = CameraPosition.Builder()
-                .target(Places.GABORONE.toMl())
-                .zoom(14.0)
-                .build()
-            map.addOnCameraIdleListener {
-                map.cameraPosition.target?.let { idle(LatLng(it.latitude, it.longitude)) }
-            }
-            map.setStyle(Style.Builder().fromUri(MapConfig.styleUrl)) { style ->
-                style.addImage(CAR_IMAGE, carBitmap(context.resources.displayMetrics.density))
-                style.addSource(GeoJsonSource(ROUTE))
-                style.addLayer(
-                    LineLayer("$ROUTE-layer", ROUTE).withProperties(
-                        PropertyFactory.lineColor("#0B5FA5"),
-                        PropertyFactory.lineWidth(5f),
-                        PropertyFactory.lineOpacity(0.8f),
-                        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    ),
-                )
-                style.addSource(GeoJsonSource(SOURCE))
-                style.addLayer(
-                    CircleLayer("$SOURCE-layer", SOURCE)
-                        .withFilter(Expression.eq(Expression.get("car"), Expression.literal(false)))
-                        .withProperties(
-                            PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
-                            PropertyFactory.circleRadius(Expression.get("radius")),
-                            PropertyFactory.circleStrokeColor("#FFFFFF"),
-                            PropertyFactory.circleStrokeWidth(3f),
-                        ),
-                )
-                style.addLayer(
-                    SymbolLayer("$SOURCE-cars", SOURCE)
-                        .withFilter(Expression.eq(Expression.get("car"), Expression.literal(true)))
-                        .withProperties(
-                            PropertyFactory.iconImage(CAR_IMAGE),
-                            PropertyFactory.iconRotate(Expression.get("bearing")),
-                            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                            PropertyFactory.iconAllowOverlap(true),
-                            PropertyFactory.iconIgnorePlacement(true),
-                        ),
-                )
+            controller.ready = false
+            map.setStyle(Style.Builder().fromUri(wantedStyle)) { style ->
+                installLayers(style, density, currentAccent)
+                loadedStyle = wantedStyle
                 controller.map = map
                 controller.ready = true
             }
         }
-        onDispose {}
+    }
+
+    // Theme colour changed: repaint the car and the route
+    LaunchedEffect(accent, controller.ready) {
+        if (!controller.ready) return@LaunchedEffect
+        val style = controller.map?.style ?: return@LaunchedEffect
+        style.addImage(CAR_IMAGE, carBitmap(density, accent.toArgb()))
+        (style.getLayer("$ROUTE-layer") as? LineLayer)?.setProperties(PropertyFactory.lineColor(accent.toHex()))
     }
 
     LaunchedEffect(markers, controller.ready) {

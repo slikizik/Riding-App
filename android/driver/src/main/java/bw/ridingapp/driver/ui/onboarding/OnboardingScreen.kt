@@ -1,6 +1,11 @@
 package bw.ridingapp.driver.ui.onboarding
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Surface
+import bw.ridingapp.core.ui.auth.fieldColors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,11 +53,11 @@ fun OnboardingScreen(vm: OnboardingViewModel, onSignOut: () -> Unit) {
 private fun ApplicationFormScreen(s: OnboardingState, vm: OnboardingViewModel, onSignOut: () -> Unit) {
     val f = s.form
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        Text(if (s.editing) "Update your details" else "Become a driver", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(if (s.editing) "Update your details" else "Become a driver", style = MaterialTheme.typography.headlineLarge)
         Text(
             "Tell us about you and your car. We'll check your details and let you know when you can start driving.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -77,7 +82,13 @@ private fun ApplicationFormScreen(s: OnboardingState, vm: OnboardingViewModel, o
                     FilterChip(
                         selected = f.vehicleClass == c.vehicleClass,
                         onClick = { vm.updateForm { it.copy(vehicleClass = c.vehicleClass) } },
-                        label = { Text("${c.displayName} (${c.seats})") },
+                        label = { Text("${c.displayName} (${c.seats})", style = MaterialTheme.typography.titleSmall) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                            selectedLabelColor = MaterialTheme.colorScheme.background,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
                     )
                 }
             }
@@ -108,6 +119,8 @@ private fun Field(
         label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = caps),
+        shape = RoundedCornerShape(16.dp),
+        colors = fieldColors(),
         modifier = modifier,
     )
 }
@@ -126,22 +139,27 @@ private fun StatusScreen(s: OnboardingState, vm: OnboardingViewModel, onSignOut:
         else -> "Something went wrong" to (s.error ?: "Please try again.")
     }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(48.dp))
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(body, style = MaterialTheme.typography.bodyLarge)
+        Text(title, style = MaterialTheme.typography.headlineLarge)
+        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         p?.let {
-            Text(
-                "${it.vehicle.color} ${it.vehicle.make} ${it.vehicle.model} · ${it.vehicle.plate}",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Your car", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${it.vehicle.color} ${it.vehicle.make} ${it.vehicle.model}", style = MaterialTheme.typography.titleMedium)
+                    Text("${it.vehicle.plate}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         ErrorText(s.error.takeIf { p != null })
         PrimaryButton("Check again", loading = false, onClick = vm::refresh)
         if (p?.status == "pending" || p?.status == "rejected") {
-            OutlinedButton(onClick = vm::edit, modifier = Modifier.fillMaxWidth()) { Text("Edit my details") }
+            OutlinedButton(onClick = vm::edit, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Edit my details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = onSignOut, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Sign out") }

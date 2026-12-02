@@ -232,8 +232,32 @@ async function revokePendingOffers(c: pg.PoolClient, rideId: string) {
 // ---------------------------------------------------------------------------
 // Rider actions
 // ---------------------------------------------------------------------------
+/**
+ * Minutes until the nearest free driver of each ride type could reach the pickup (rough:
+ * straight line adjusted for roads, at city speed). Missing type = no free car nearby.
+ */
+export async function carEtas(pickup: LatLng): Promise<Map<string, number>> {
+  const nearby = await locations.findNearbyDrivers(pickup.lat, pickup.lng, config.DISPATCH_RADIUS_M, 50);
+  if (!nearby.length) return new Map();
+  const free = await query<{ user_id: string; vehicle_class: string }>(
+    `SELECT d.user_id, d.vehicle_class FROM drivers d JOIN users u ON u.id = d.user_id
+     WHERE d.user_id = ANY($1) AND d.status = 'approved' AND NOT u.is_blocked
+       AND NOT EXISTS (SELECT 1 FROM rides r WHERE r.driver_id = d.user_id
+                       AND r.status IN ('driver_assigned', 'driver_arrived', 'in_progress'))`,
+    [nearby.map((n) => n.driverId)],
+  );
+  const classOf = new Map(free.map((f) => [f.user_id, f.vehicle_class]));
+  const etas = new Map<string, number>();
+  for (const n of nearby) {
+    const cls = classOf.get(n.driverId);
+    if (!cls || etas.has(cls)) continue; // nearby is sorted nearest first
+    etas.set(cls, Math.max(1, Math.ceil((n.distanceM * 1.35) / (25_000 / 60))));
+  }
+  return etas;
+}
+
 export async function estimate(pickup: LatLng, dropoff: LatLng) {
-  const [route, configs] = await Promise.all([getRoute(pickup, dropoff), listActiveFareConfigs()]);
+  const [route, configs, etas] = await Promise.all([getRoute(pickup, dropoff), listActiveFareConfigs(), carEtas(pickup)]);
   return {
     distanceM: route.distanceM,
     durationS: route.durationS,
@@ -244,6 +268,8 @@ export async function estimate(pickup: LatLng, dropoff: LatLng) {
       seats: c.seats,
       fare: calculateFare(c, route.distanceM, route.durationS),
       surgeMultiplier: c.surge_multiplier,
+      /** Minutes until the nearest free car of this type could be there; null = none nearby */
+      etaMinutes: etas.get(c.vehicle_class) ?? null,
     })),
   };
 }
@@ -505,6 +531,9 @@ export function buildOffer(r: RideRow, distanceToPickupM: number, expiresAt: Dat
     durationS: r.duration_s,
     fare: r.fare,
     currency: r.currency,
+    // What the driver keeps: riders pay cash to the driver, who owes the platform its commission
+    commission: commissionFor(r.fare, config.COMMISSION_PERCENT),
+    driverEarnings: r.fare - commissionFor(r.fare, config.COMMISSION_PERCENT),
     paymentMethod: r.payment_method,
     vehicleClass: r.vehicle_class,
     rider: { name: r.rider_name, rating: r.rider_rating },

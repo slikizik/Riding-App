@@ -27,6 +27,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.junit.Assert.fail
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import org.robolectric.annotation.GraphicsMode
+import bw.ridingapp.core.ui.theme.ThemeStore
+import bw.ridingapp.core.ui.theme.Themes
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -55,6 +60,7 @@ private class FakePlaces : PlaceSearch {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi") // a typical phone screen
 @LooperMode(LooperMode.Mode.PAUSED)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RiderUiTest {
     @get:Rule val compose = createEmptyComposeRule()
 
@@ -64,7 +70,25 @@ class RiderUiTest {
         app.getSharedPreferences("session", Context.MODE_PRIVATE).edit().clear().putString("server", TestBackend.baseUrl).commit()
         app.container.places = FakePlaces()
         MapConfig.enabled = false // the native map can't run in this test environment
+        ThemeStore.select(Themes.byId(System.getenv("APP_THEME")))
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    /** Saves a picture of the screen when SCREENSHOT_DIR is set (for design review) */
+    private fun shot(name: String) {
+        val dir = System.getenv("SCREENSHOT_DIR") ?: return
+        compose.waitForIdle()
+        // Draw the topmost screen (or dialog) into a picture
+        val view = (compose.onAllNodes(isRoot()).onLast().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        var bmp: android.graphics.Bitmap? = null
+        compose.runOnUiThread {
+            bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888).also {
+                it.eraseColor(android.graphics.Color.WHITE)
+                view.draw(android.graphics.Canvas(it))
+            }
+        }
+        java.io.File(dir).mkdirs()
+        java.io.File(dir, "${System.getenv("APP_THEME") ?: "kalahari"}-$name.png").outputStream().use { bmp!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun waitForText(text: String, timeoutMs: Long = 10_000) {
@@ -99,6 +123,7 @@ class RiderUiTest {
             // Sign up with a local number
             val local = "71" + Random.nextInt(100_000, 999_999)
             waitForText("Get moving")
+            shot("rider-1-sign-in")
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(local)
             tap("Continue")
             waitForText("Enter the code")
@@ -111,15 +136,19 @@ class RiderUiTest {
             // Pickup comes from GPS; choose a destination and see prices
             waitForText("Where to?")
             waitForText("Main Mall")
+            shot("rider-2-where-to")
             tap("Where to?")
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("River")
             tap("Riverwalk Mall")
             waitForText("Economy")
             waitForText("Comfort")
-            tap("Request Economy · P")
+            waitForText("Fixed fare")
+            shot("rider-3-choose")
+            tap("Request Economy")
 
             // Searching, then the driver accepts
             waitForText("Finding you a driver")
+            shot("rider-4-searching")
             // The ride the app just requested, as the server sees it
             val riderToken = ApplicationProvider.getApplicationContext<RiderApp>().container.session.accessToken
             val rideId = TestBackend.call("GET", "/v1/rides/active", riderToken).getJSONObject("ride").getString("id")
@@ -128,6 +157,7 @@ class RiderUiTest {
             waitForText("Kabo arrives in about")
             waitForText(" UI ") // number plate
             waitForText("White Toyota Corolla")
+            shot("rider-5-driver-coming")
 
             TestBackend.call("POST", "/v1/rides/$rideId/arrived", driverToken)
             waitForText("Your driver is waiting outside")
@@ -136,6 +166,7 @@ class RiderUiTest {
             TestBackend.call("POST", "/v1/rides/$rideId/complete", driverToken)
             waitForText("You've arrived")
             waitForText("in cash to your driver")
+            shot("rider-6-arrived")
 
             // Rate and return to the start
             compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("5 stars").fetchSemanticsNodes().isNotEmpty() }
@@ -147,6 +178,15 @@ class RiderUiTest {
             compose.onAllNodesWithContentDescription("Menu").onFirst().performClick()
             tap("Your rides")
             waitForText("From Main Mall")
+            shot("rider-7-history")
+            compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+            compose.onAllNodesWithContentDescription("Menu").onFirst().performClick()
+            tap("Colour theme")
+            waitForText("Jacaranda")
+            shot("rider-8-theme-picker")
+            compose.onAllNodesWithContentDescription("Okavango theme").onFirst().performClick()
+            compose.waitUntil(3_000) { ThemeStore.theme.value.id == "okavango" }
+            tap("Done")
         }
     }
 }

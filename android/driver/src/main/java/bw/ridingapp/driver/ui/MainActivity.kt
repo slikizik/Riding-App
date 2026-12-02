@@ -16,7 +16,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import bw.ridingapp.core.ui.auth.AuthScreen
 import bw.ridingapp.core.ui.auth.AuthViewModel
-import bw.ridingapp.core.ui.theme.RiderTheme
+import bw.ridingapp.core.ui.theme.AppTheme
 import bw.ridingapp.driver.DriverApp
 import bw.ridingapp.driver.ui.earnings.EarningsScreen
 import bw.ridingapp.driver.ui.home.DriverHomeScreen
@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as DriverApp).container
 
         setContent {
-            RiderTheme {
+            AppTheme {
                 var signedIn by rememberSaveable { mutableStateOf(container.session.isSignedIn) }
                 var signIns by rememberSaveable { mutableIntStateOf(0) }
                 var screen by rememberSaveable { mutableStateOf("home") }
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                         subtitle = "Sign in with your mobile number. We'll send you a code by SMS.",
                         nameHint = "Riders will see this name when you pick them up.",
                     ) { signedIn = true }
-                    return@RiderTheme
+                    return@AppTheme
                 }
 
                 // Approved drivers go to work; everyone else sees their application
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                         container.session.clear()
                         container.client.markSignedOut()
                     })
-                    return@RiderTheme
+                    return@AppTheme
                 }
 
                 val home: DriverHomeViewModel = viewModel(

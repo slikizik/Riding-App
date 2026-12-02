@@ -19,7 +19,7 @@ import bw.ridingapp.core.ui.auth.AuthViewModel
 import bw.ridingapp.rider.ui.history.HistoryScreen
 import bw.ridingapp.rider.ui.home.HomeScreen
 import bw.ridingapp.rider.ui.home.HomeViewModel
-import bw.ridingapp.core.ui.theme.RiderTheme
+import bw.ridingapp.core.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as RiderApp).container
 
         setContent {
-            RiderTheme {
+            AppTheme {
                 var signedIn by rememberSaveable { mutableStateOf(container.session.isSignedIn) }
                 var screen by rememberSaveable { mutableStateOf("home") }
                 var signIns by rememberSaveable { mutableStateOf(0) }

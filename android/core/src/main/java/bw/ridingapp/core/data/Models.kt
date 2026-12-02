@@ -41,6 +41,8 @@ data class RideOption(
     val seats: Int = 4,
     val fare: Int,
     val surgeMultiplier: Double = 1.0,
+    /** Minutes until the nearest free car of this type could arrive; null = none nearby */
+    val etaMinutes: Int? = null,
 )
 
 @Serializable
@@ -189,6 +191,9 @@ data class Offer(
     val durationS: Int,
     val fare: Int,
     val currency: String,
+    /** Platform's share and what the driver keeps (fare minus commission) */
+    val commission: Int? = null,
+    val driverEarnings: Int? = null,
     val paymentMethod: String = "cash",
     val vehicleClass: String = "",
     val rider: OfferRider = OfferRider(),

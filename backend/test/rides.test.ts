@@ -60,6 +60,8 @@ describe('full trip', () => {
     });
     expect(est.status).toBe(200);
     expect(est.body.options.map((o: any) => o.vehicleClass)).toEqual(['economy', 'comfort', 'xl']);
+    // The driver ~150 m away drives Economy; no Comfort or XL cars are online
+    expect(est.body.options.map((o: any) => o.etaMinutes)).toEqual([1, null, null]);
     const economyFare = est.body.options[0].fare;
 
     // Request: the server sets the price, and the driver gets an offer
@@ -74,6 +76,8 @@ describe('full trip', () => {
     expect(offer.fare).toBe(economyFare);
     expect(offer.rider.name).toBe('Thandi');
     expect(offer.distanceToPickupM).toBeLessThan(300);
+    expect(offer.commission).toBe(Math.round(economyFare * 0.15));
+    expect(offer.driverEarnings).toBe(economyFare - Math.round(economyFare * 0.15));
     expect(offer.expiresInSeconds).toBeGreaterThan(10);
     expect(offer.expiresInSeconds).toBeLessThanOrEqual(15);
     expect(offer).not.toHaveProperty('rider.phone'); // no contact details before accepting
@@ -352,6 +356,30 @@ describe('cancellations', () => {
     await query(`UPDATE rides SET arrived_at = now() - interval '6 minutes' WHERE id = $1`, [ride.id]);
     const ok = await api(app, 'POST', `/v1/rides/${ride.id}/cancel`, { token: d.token, body: { riderNoShow: true } });
     expect(ok.body).toMatchObject({ status: 'cancelled', cancelledBy: 'driver', cancelReason: 'rider_no_show' });
+  });
+});
+
+describe('car arrival times in estimates', () => {
+  it('uses the nearest free car of each type and ignores busy ones', async () => {
+    const { app } = server;
+    const rider = await login(app);
+    const near = await onlineDriver(app, admin, PLACES.near);
+    await onlineDriver(app, admin, PLACES.far); // ~2 km
+    await onlineDriver(app, admin, PLACES.mid, { vehicleClass: 'comfort' });
+    const est = async () =>
+      (await api(app, 'POST', '/v1/rides/estimate', { token: rider.token, body: { pickup: PLACES.pickup, dropoff: PLACES.dropoff } })).body
+        .options.map((o: any) => o.etaMinutes);
+    const [economy, comfort, xl] = await est();
+    expect(economy).toBe(1);
+    expect(comfort).toBeGreaterThanOrEqual(2);
+    expect(xl).toBeNull();
+
+    // The nearest Economy driver takes a ride: the next one is further away
+    const other = await login(app);
+    const ride = (await api(app, 'POST', '/v1/rides', { token: other.token, body: { pickup: PLACES.pickup, dropoff: PLACES.dropoff, vehicleClass: 'economy' } })).body;
+    await dispatchTick();
+    await api(app, 'POST', `/v1/rides/${ride.id}/accept`, { token: near.token });
+    expect((await est())[0]).toBeGreaterThan(3);
   });
 });
 

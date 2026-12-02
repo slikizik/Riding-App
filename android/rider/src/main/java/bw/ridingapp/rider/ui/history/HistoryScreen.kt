@@ -1,7 +1,11 @@
 package bw.ridingapp.rider.ui.history
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,18 +56,18 @@ fun HistoryScreen(api: () -> RiderApi, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Your rides", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Your rides", style = MaterialTheme.typography.headlineSmall)
         }
         val list = rides
         when {
             error != null -> Text(error!!, Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
             list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             list.isEmpty() -> Text("No rides yet.", Modifier.padding(24.dp))
-            else -> LazyColumn {
-                items(list) { RideRow(it); HorizontalDivider() }
+            else -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(list) { RideRow(it) }
             }
         }
     }
@@ -76,7 +80,8 @@ private fun RideRow(r: Ride) {
     val date = r.requestedAt?.let {
         runCatching { OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.systemDefault()).format(dateFormat) }.getOrNull()
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.dropoff.address ?: "Trip", style = MaterialTheme.typography.titleMedium)
             Text("From ${r.pickup.address ?: "pickup"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -87,8 +92,9 @@ private fun RideRow(r: Ride) {
         }
         Text(
             if (r.status == RideStatus.COMPLETED) Format.money(r.fare, r.currency) else "—",
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
         )
+    }
     }
 }
 

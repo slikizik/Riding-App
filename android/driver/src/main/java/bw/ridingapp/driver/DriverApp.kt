@@ -6,6 +6,7 @@ import bw.ridingapp.core.HasContainer
 import bw.ridingapp.core.push.FirebaseConfig
 import bw.ridingapp.core.push.Push
 import bw.ridingapp.core.ui.map.MapConfig
+import bw.ridingapp.core.ui.theme.ThemeStore
 import bw.ridingapp.driver.data.DriverApi
 import bw.ridingapp.driver.data.driver
 import bw.ridingapp.driver.location.AndroidLocationTracker
@@ -20,6 +21,8 @@ class DriverApp : Application(), HasContainer {
     override fun onCreate() {
         super.onCreate()
         MapConfig.styleUrl = BuildConfig.MAP_STYLE_URL
+        MapConfig.darkStyleUrl = BuildConfig.MAP_DARK_STYLE_URL
+        ThemeStore.init(this)
         Push.init(
             this,
             FirebaseConfig(BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_SENDER_ID),

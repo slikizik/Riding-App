@@ -45,12 +45,13 @@ android {
         applicationId = "bw.ridingapp.rider"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${prop("API_URL")}\"")
         // Free OpenStreetMap tiles; set MAP_STYLE_URL to another MapLibre style to change the look
         buildConfigField("String", "MAP_STYLE_URL", "\"${prop("MAP_STYLE_URL").ifBlank { "https://tiles.openfreemap.org/styles/liberty" }}\"")
+        buildConfigField("String", "MAP_DARK_STYLE_URL", "\"${prop("MAP_DARK_STYLE_URL").ifBlank { "https://tiles.openfreemap.org/styles/dark" }}\"")
 
         val firebase = firebaseValues("bw.ridingapp.rider")
         listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID").forEach {
@@ -104,7 +105,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             // Integration tests read these to reach a running backend (see README)
-            listOf("RIDER_IT_BASE_URL", "RIDER_IT_SMS_LOG", "RIDER_IT_ADMIN_PHONE").forEach { key ->
+            listOf("RIDER_IT_BASE_URL", "RIDER_IT_SMS_LOG", "RIDER_IT_ADMIN_PHONE", "SCREENSHOT_DIR", "APP_THEME").forEach { key ->
                 System.getenv(key)?.let { test.environment(key, it) }
             }
             test.testLogging { events("passed", "skipped", "failed"); showStandardStreams = true }

@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,6 +22,11 @@ import bw.ridingapp.driver.ui.MainActivity
 import bw.ridingapp.testing.TestBackend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import org.robolectric.annotation.GraphicsMode
+import bw.ridingapp.core.ui.theme.ThemeStore
+import bw.ridingapp.core.ui.theme.Themes
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -57,6 +61,7 @@ private class FakeTracker(private val container: DriverContainer) : LocationTrac
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 @LooperMode(LooperMode.Mode.PAUSED)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DriverUiTest {
     @get:Rule val compose = createEmptyComposeRule()
     private lateinit var tracker: FakeTracker
@@ -68,9 +73,27 @@ class DriverUiTest {
         tracker = FakeTracker(app.container)
         app.container.tracker = tracker
         MapConfig.enabled = false // the native map can't run in this test environment
+        ThemeStore.select(Themes.byId(System.getenv("APP_THEME")))
         shadowOf(app).grantPermissions(
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS,
         )
+    }
+
+    /** Saves a picture of the screen when SCREENSHOT_DIR is set (for design review) */
+    private fun shot(name: String) {
+        val dir = System.getenv("SCREENSHOT_DIR") ?: return
+        compose.waitForIdle()
+        // Draw the topmost screen (or dialog) into a picture
+        val view = (compose.onAllNodes(isRoot()).onLast().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        var bmp: android.graphics.Bitmap? = null
+        compose.runOnUiThread {
+            bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888).also {
+                it.eraseColor(android.graphics.Color.WHITE)
+                view.draw(android.graphics.Canvas(it))
+            }
+        }
+        java.io.File(dir).mkdirs()
+        java.io.File(dir, "${System.getenv("APP_THEME") ?: "kalahari"}-$name.png").outputStream().use { bmp!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun waitForText(text: String, timeoutMs: Long = 10_000) {
@@ -107,6 +130,7 @@ class DriverUiTest {
         tap("Done")
 
         waitForText("Become a driver")
+        shot("driver-1-apply")
         type(0, "DL${Random.nextInt(100000, 999999)}") // licence
         type(1, "Toyota")
         type(2, "Corolla")
@@ -119,17 +143,21 @@ class DriverUiTest {
         val token = ApplicationProvider.getApplicationContext<DriverApp>().container.session.accessToken
         val me = TestBackend.call("GET", "/v1/drivers/me", token)
         TestBackend.approveDriver(me.getString("userId"))
+        shot("driver-2-pending")
         tap("Check again")
         waitForText("You're offline")
         return token!!
     }
 
     private fun goOnlineAndGetOffer(): String {
+        shot("driver-3-offline")
         tap("Go online")
         waitForText("Looking for rides near you")
         val (_, rideId) = TestBackend.riderRequestsRide("Thabo")
         waitForText("New ride request", 20_000)
-        waitForText("P35.00 · Cash")
+        waitForText("Rider pays P35.00 cash")
+        waitForText("You earn")
+        waitForText("P29.75")
         waitForText("Main Mall")
         waitForText("Thabo")
         return rideId
@@ -141,10 +169,12 @@ class DriverUiTest {
             try {
                 goOnlineAndGetOffer()
                 assert(tracker.running)
+                shot("driver-4-request")
 
                 tap("Accept")
                 waitForText("Pick up Thabo")
                 waitForText("Navigate to pickup")
+                shot("driver-5-pick-up")
                 tap("I've arrived")
                 waitForText("Waiting for Thabo")
                 waitForText("Rider didn't show up (in ") // no-show only after waiting
@@ -154,17 +184,20 @@ class DriverUiTest {
                 waitForText("End the trip?")
                 tap("Complete trip", last = true) // the dialog's button
                 waitForText("Collect P35.00 in cash")
+                shot("driver-6-collect")
 
                 compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("5 stars").fetchSemanticsNodes().isNotEmpty() }
                 compose.onAllNodesWithContentDescription("5 stars").onFirst().performClick()
                 tap("Done")
                 waitForText("Looking for rides near you")
-                waitForText("Today: P29.75 earned · 1 trip")
+                waitForText("1 trip")
+                waitForText("Fares P35.00")
 
                 compose.onAllNodesWithContentDescription("Menu").onFirst().performClick()
                 tap("Earnings and trips")
                 waitForText("Riverwalk Mall")
                 waitForText("Commission P5.25")
+                shot("driver-7-earnings")
             } finally {
                 TestBackend.call("POST", "/v1/drivers/me/offline", token)
             }

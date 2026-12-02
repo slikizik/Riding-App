@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -31,11 +30,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
@@ -43,6 +47,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,11 +55,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,14 +75,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -88,15 +95,18 @@ import bw.ridingapp.core.data.RideOption
 import bw.ridingapp.core.data.RideStatus
 import bw.ridingapp.core.ui.auth.ErrorText
 import bw.ridingapp.core.ui.auth.PrimaryButton
-import bw.ridingapp.core.util.Format
-import bw.ridingapp.core.util.LatLng
+import bw.ridingapp.core.ui.auth.fieldColors
 import bw.ridingapp.core.ui.map.MapConfig
 import bw.ridingapp.core.ui.map.MapController
 import bw.ridingapp.core.ui.map.MapMarker
 import bw.ridingapp.core.ui.map.RideMap
+import bw.ridingapp.core.ui.theme.ThemePickerDialog
+import bw.ridingapp.core.ui.theme.toHex
+import bw.ridingapp.core.util.Format
+import bw.ridingapp.core.util.LatLng
 import bw.ridingapp.core.util.Place
-import bw.ridingapp.core.util.Places
 import kotlinx.coroutines.launch
+import bw.ridingapp.core.ui.theme.Ride as Theme
 
 @Composable
 fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
@@ -105,7 +115,8 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
     val scope = rememberCoroutineScope()
     val map = remember { MapController() }
     val mapOn = MapConfig.enabled
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
+    val colors = Theme.colors
     var hasLocation by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
@@ -120,7 +131,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
         vm.moveCamera(me)
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (hasLocation) scope.launch { centerOnMe() }
@@ -165,16 +176,16 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
         val pickup = ride?.pickup?.let { LatLng(it.lat, it.lng) } ?: s.pickup?.latLng.takeIf { s.stage != Stage.PLAN }
         val dropoff = ride?.dropoff?.let { LatLng(it.lat, it.lng) } ?: s.dropoff?.latLng
         if (s.stage == Stage.PLAN) s.myLocation?.let { add(MapMarker("me", it, "#1E88E5", 6f)) }
-        pickup?.let { add(MapMarker("pickup", it, "#2E7D5B")) }
-        dropoff?.let { add(MapMarker("dropoff", it, "#1B1B1F")) }
-        s.driverLocation?.let { add(MapMarker("driver", it, "#0B5FA5", car = true, bearing = s.driverBearing)) }
+        pickup?.let { add(MapMarker("pickup", it, colors.ink.toHex())) }
+        dropoff?.let { add(MapMarker("dropoff", it, colors.accent.toHex())) }
+        s.driverLocation?.let { add(MapMarker("driver", it, colors.accent.toHex(), car = true, bearing = s.driverBearing)) }
     }
 
     BackHandler(enabled = s.searchOpen) { vm.closeSearch() }
     BackHandler(enabled = !s.searchOpen && s.stage == Stage.CHOOSE) { vm.clearDropoff() }
 
-    val maxPanelHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
-    Column(Modifier.fillMaxSize()) {
+    val maxPanelHeight = (LocalConfiguration.current.screenHeightDp * 0.64f).dp
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!mapOn) {
                 NoMap(s)
@@ -192,27 +203,31 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
             if (s.stage == Stage.PLAN && mapOn) {
                 // Pin's tip sits on the map centre
                 Icon(
-                    Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                    Icons.Filled.LocationOn, contentDescription = null, tint = colors.ink,
                     modifier = Modifier.align(Alignment.Center).size(48.dp).offset(y = (-24).dp),
                 )
             }
 
-            Row(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.statusBarsPadding().padding(14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 AccountMenu(vm.userName, vm.userPhone, onOpenHistory, vm::signOut)
                 if (s.stage == Stage.PLAN && hasLocation && mapOn) {
-                    SmallFloatingActionButton(onClick = { scope.launch { centerOnMe() } }, containerColor = MaterialTheme.colorScheme.surface) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = "My location")
-                    }
+                    RoundButton(Icons.Filled.LocationOn, "My location") { scope.launch { centerOnMe() } }
                 }
             }
         }
 
-        Surface(shadowElevation = 12.dp, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), modifier = Modifier.offset(y = (-16).dp)) {
+        // The sheet: same warm background as the app, white cards inside
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            shadowElevation = 14.dp,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            modifier = Modifier.offset(y = (-20).dp),
+        ) {
             Column(
                 // Keeps some map visible and lets long panels scroll on small screens
                 Modifier.fillMaxWidth().heightIn(max = maxPanelHeight).verticalScroll(rememberScrollState())
-                    .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp).animateContentSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 0.dp).animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (s.restoring) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -230,19 +245,32 @@ fun HomeScreen(vm: HomeViewModel, onOpenHistory: () -> Unit) {
     if (s.searchOpen) SearchOverlay(s, vm)
 }
 
+/** Round white button floating on the map */
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(48.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Theme.colors.ink) }
+    }
+}
+
 @Composable
 private fun AccountMenu(name: String?, phone: String?, onOpenHistory: () -> Unit, onSignOut: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var showThemes by remember { mutableStateOf(false) }
     Box {
-        SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.surface) {
-            Icon(Icons.Filled.Menu, contentDescription = "Menu")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        RoundButton(Icons.Filled.Menu, "Menu") { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
             DropdownMenuItem(
                 text = {
                     Column {
-                        Text(name ?: "Your account", fontWeight = FontWeight.SemiBold)
+                        Text(name ?: "Your account", style = MaterialTheme.typography.titleSmall)
                         phone?.let { Text(Format.phone(it), style = MaterialTheme.typography.bodySmall) }
                     }
                 },
@@ -252,9 +280,11 @@ private fun AccountMenu(name: String?, phone: String?, onOpenHistory: () -> Unit
             )
             HorizontalDivider()
             DropdownMenuItem(text = { Text("Your rides") }, onClick = { open = false; onOpenHistory() })
+            DropdownMenuItem(text = { Text("Colour theme") }, onClick = { open = false; showThemes = true })
             DropdownMenuItem(text = { Text("Sign out") }, onClick = { open = false; confirmSignOut = true })
         }
     }
+    if (showThemes) ThemePickerDialog(onDismiss = { showThemes = false })
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
@@ -265,82 +295,115 @@ private fun AccountMenu(name: String?, phone: String?, onOpenHistory: () -> Unit
     }
 }
 
+/** White card listing pickup and destination, with the actions for each */
+@Composable
+private fun RouteCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), content = content)
+    }
+}
+
+@Composable
+private fun RouteRow(
+    square: Boolean,
+    text: String,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val colors = Theme.colors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier.size(11.dp).clip(if (square) RoundedCornerShape(2.dp) else CircleShape)
+                .background(if (square) colors.accent else colors.ink),
+        )
+        Text(text, style = MaterialTheme.typography.titleSmall, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
 @Composable
 private fun PlanPanel(s: HomeState, vm: HomeViewModel) {
-    Text(
-        if (MapConfig.enabled) "Move the map or tap below to set your pickup" else "Tap below to change your pickup",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { vm.openSearch(SearchTarget.PICKUP) }.padding(vertical = 6.dp)) {
-        PlaceRow(
-            Icons.Filled.LocationOn, MaterialTheme.colorScheme.secondary,
-            when {
+    Text("Where are you going?", style = MaterialTheme.typography.headlineSmall)
+    RouteCard {
+        RouteRow(
+            square = false,
+            text = when {
                 s.pickupResolving -> "Finding address…"
                 s.pickup != null -> s.pickup.name
                 else -> "Set pickup point"
             },
-        )
-    }
-    Surface(
-        onClick = vm::openSearch,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Search, null)
-            Spacer(Modifier.width(12.dp))
-            Text("Where to?", style = MaterialTheme.typography.titleMedium)
+            onClick = { vm.openSearch(SearchTarget.PICKUP) },
+        ) { Text("Change", style = MaterialTheme.typography.labelMedium, color = Theme.colors.accent) }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = 23.dp))
+        RouteRow(square = true, text = "Where to?", textColor = MaterialTheme.colorScheme.onSurfaceVariant, onClick = vm::openSearch) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    Text(
+        if (MapConfig.enabled) "Move the map to fine-tune your pickup point" else "Tap your pickup to change it",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(4.dp))
 }
 
-@Composable
-private fun PlaceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, text: String, detail: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
+/** "P35" for whole amounts, "P35.50" otherwise, for the big price tiles */
+private fun shortMoney(minor: Int, currency: String) =
+    if (minor % 100 == 0 && currency == "BWP") "P${minor / 100}" else Format.money(minor, currency)
 
 @Composable
 private fun ChoosePanel(s: HomeState, vm: HomeViewModel) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = vm::clearDropoff) { Icon(Icons.Filled.ArrowBack, contentDescription = "Change destination") }
-        Column(Modifier.weight(1f)) {
-            Text(s.pickup?.name ?: "Pickup", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("→ ${s.dropoff?.name}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val est = s.estimate
+    RouteCard {
+        RouteRow(square = false, text = s.pickup?.name ?: "Pickup", onClick = { vm.openSearch(SearchTarget.PICKUP) }) {
+            Text("Change", style = MaterialTheme.typography.labelMedium, color = Theme.colors.accent)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = 23.dp))
+        RouteRow(square = true, text = s.dropoff?.name ?: "Destination") {
+            est?.let { Text(Format.distance(it.distanceM), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = vm::clearDropoff, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = "Change destination", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
         }
     }
-    val est = s.estimate
     when {
         est == null && s.error != null -> {
             ErrorText(s.error)
-            OutlinedButton(onClick = vm::loadEstimate, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
+            TextButton(onClick = vm::loadEstimate) { Text("Try again") }
         }
-        est == null -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        est == null -> Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else -> {
-            Text(
-                "${Format.distance(est.distanceM)} · about ${Format.duration(est.durationS)}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            est.options.forEach { opt ->
-                OptionRow(opt, est.currency, selected = opt.vehicleClass == s.selectedClass) { vm.selectClass(opt.vehicleClass) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                est.options.forEach { opt ->
+                    PriceTile(opt, est.currency, selected = opt.vehicleClass == s.selectedClass, modifier = Modifier.weight(1f)) { vm.selectClass(opt.vehicleClass) }
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Payment", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("Cash", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            if (est.options.any { it.surgeMultiplier > 1.0 }) {
+                Text("Busy time: prices are a little higher right now", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val chosen = est.options.firstOrNull { it.vehicleClass == s.selectedClass }
+            if (chosen != null) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(14.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(
+                            "Fixed fare. You pay ${Format.money(chosen.fare, est.currency)} in cash, even if the trip takes longer.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
             }
             ErrorText(s.error)
-            val chosen = est.options.firstOrNull { it.vehicleClass == s.selectedClass }
-            PrimaryButton(
-                text = chosen?.let { "Request ${it.displayName} · ${Format.money(it.fare, est.currency)}" } ?: "Request",
+            BigButton(
+                text = chosen?.let { "Request ${it.displayName}" } ?: "Request",
                 loading = s.loading,
                 enabled = chosen != null,
+                trailingArrow = true,
                 onClick = vm::requestRide,
             )
         }
@@ -348,23 +411,49 @@ private fun ChoosePanel(s: HomeState, vm: HomeViewModel) {
 }
 
 @Composable
-private fun OptionRow(opt: RideOption, currency: String, selected: Boolean, onClick: () -> Unit) {
+private fun PriceTile(opt: RideOption, currency: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = Theme.colors
+    val bg = if (selected) colors.ink else MaterialTheme.colorScheme.surface
+    val main = if (selected) colors.ground else colors.ink
+    val sub = if (selected) colors.ground.copy(alpha = 0.82f) else colors.muted
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        color = bg,
+        shape = RoundedCornerShape(18.dp),
+        border = if (selected) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier,
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(opt.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${opt.seats} seats" + if (opt.surgeMultiplier > 1.0) " · busy, prices are higher" else "",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                if (opt.seats > 4) "${opt.displayName} · ${opt.seats}" else opt.displayName,
+                style = MaterialTheme.typography.labelMedium, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(shortMoney(opt.fare, currency), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp), color = main, maxLines = 1)
+            Text(
+                opt.etaMinutes?.let { "Car in $it min" } ?: "No cars nearby",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = sub, maxLines = 1,
+            )
+        }
+    }
+}
+
+/** The big accent button at the bottom, within reach of the thumb */
+@Composable
+private fun BigButton(text: String, loading: Boolean, enabled: Boolean = true, trailingArrow: Boolean = false, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().height(64.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+        } else {
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 19.sp))
+            if (trailingArrow) {
+                Spacer(Modifier.width(10.dp))
+                Icon(Icons.Filled.ArrowForward, null)
             }
-            Text(Format.money(opt.fare, currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -375,6 +464,7 @@ private fun OnRidePanel(s: HomeState, vm: HomeViewModel) {
     val driver = ride.driver
     var confirmCancel by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val colors = Theme.colors
 
     val headline = when (ride.status) {
         RideStatus.SEARCHING -> "Finding you a driver…"
@@ -383,52 +473,62 @@ private fun OnRidePanel(s: HomeState, vm: HomeViewModel) {
         RideStatus.DRIVER_ARRIVED -> "Your driver is waiting outside"
         else -> "On the way to ${ride.dropoff.address ?: "your destination"}"
     }
-    Text(headline, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(headline, style = MaterialTheme.typography.headlineSmall)
 
     if (ride.status == RideStatus.SEARCHING) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text("We're asking drivers near you. This usually takes under a minute.", style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+        Text("We're asking drivers near you. This usually takes under a minute.", style = MaterialTheme.typography.bodyMedium, color = colors.muted)
     }
 
     if (driver != null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(driver.name ?: "Driver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Filled.Star, null, tint = Color(0xFFF5A623), modifier = Modifier.size(16.dp))
-                    Text(Format.rating(driver.rating), style = MaterialTheme.typography.bodyMedium)
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(colors.surfaceAlt), contentAlignment = Alignment.Center) {
+                        Text((driver.name ?: "D").take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(driver.name ?: "Driver", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Filled.Star, null, tint = Color(0xFFF5A623), modifier = Modifier.size(16.dp))
+                            Text(Format.rating(driver.rating), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(
+                            Format.vehicle(driver.vehicle?.make, driver.vehicle?.model, driver.vehicle?.color),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.muted,
+                        )
+                    }
+                    driver.phone?.let { phone ->
+                        FilledTonalIconButton(
+                            onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Filled.Call, contentDescription = "Call driver", tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                    }
                 }
-                Text(
-                    Format.vehicle(driver.vehicle?.make, driver.vehicle?.model, driver.vehicle?.color),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            driver.phone?.let { phone ->
-                FilledTonalIconButton(onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) }) {
-                    Icon(Icons.Filled.Call, contentDescription = "Call driver")
+                driver.vehicle?.plate?.let { plate ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Number plate", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        Surface(shape = RoundedCornerShape(8.dp), color = colors.ground, border = BorderStroke(2.dp, colors.ink)) {
+                            Text(plate, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
+                        }
+                    }
                 }
-            }
-        }
-        driver.vehicle?.plate?.let { plate ->
-            Surface(shape = RoundedCornerShape(8.dp), border = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)) {
-                Text(plate, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
         }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("${Format.money(ride.fare, ride.currency)} · Cash", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text("${Format.money(ride.fare, ride.currency)} · Cash · fixed fare", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         if (ride.status in RideStatus.CANCELLABLE) {
             TextButton(onClick = { confirmCancel = true }, enabled = !s.loading) {
                 Text("Cancel ride", color = MaterialTheme.colorScheme.error)
             }
         }
     }
+    Spacer(Modifier.height(4.dp))
 
     if (confirmCancel) {
         AlertDialog(
@@ -443,47 +543,58 @@ private fun OnRidePanel(s: HomeState, vm: HomeViewModel) {
 
 @Composable
 private fun ColumnScope.FinishedPanel(ride: Ride, loading: Boolean, vm: HomeViewModel) {
+    val colors = Theme.colors
     when (ride.status) {
         RideStatus.COMPLETED -> {
             var stars by remember { mutableIntStateOf(0) }
             var comment by remember { mutableStateOf("") }
-            Text("You've arrived", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Please pay ${Format.money(ride.fare, ride.currency)} in cash to your driver.", style = MaterialTheme.typography.bodyLarge)
-            HorizontalDivider()
+            Text("You've arrived", style = MaterialTheme.typography.headlineSmall)
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Pay in cash to your driver", style = MaterialTheme.typography.labelMedium, color = colors.muted)
+                    Text(Format.money(ride.fare, ride.currency), style = MaterialTheme.typography.displaySmall)
+                }
+            }
             Text("How was your ride with ${ride.driver?.name ?: "your driver"}?", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
                 (1..5).forEach { i ->
                     Icon(
                         Icons.Filled.Star,
                         contentDescription = "$i stars",
-                        tint = if (i <= stars) Color(0xFFF5A623) else MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).clickable { stars = i }.padding(4.dp),
+                        tint = if (i <= stars) colors.accent else colors.line,
+                        modifier = Modifier.size(52.dp).clip(CircleShape).clickable { stars = i }.padding(4.dp),
                     )
                 }
             }
             if (stars in 1..4) {
-                OutlinedTextField(comment, { comment = it.take(500) }, label = { Text("What could be better? (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    comment, { comment = it.take(500) },
+                    label = { Text("What could be better? (optional)") },
+                    shape = RoundedCornerShape(16.dp), colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             PrimaryButton("Submit", loading, enabled = stars > 0) { vm.rate(stars, comment) }
             TextButton(onClick = vm::finishRide, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Skip") }
         }
         RideStatus.NO_DRIVERS -> {
-            Text("No drivers available", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("All drivers near you are busy. Please try again in a few minutes.", style = MaterialTheme.typography.bodyLarge)
-            PrimaryButton("Try again", loading, onClick = vm::tryAgain)
+            Text("No drivers available", style = MaterialTheme.typography.headlineSmall)
+            Text("All drivers near you are busy. Please try again in a few minutes.", style = MaterialTheme.typography.bodyLarge, color = colors.muted)
+            BigButton("Try again", loading, onClick = vm::tryAgain)
             TextButton(onClick = vm::finishRide, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Not now") }
         }
         else -> {
-            Text("Ride cancelled", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Ride cancelled", style = MaterialTheme.typography.headlineSmall)
             Text(
                 when {
                     ride.cancelReason == "rider_no_show" -> "Your driver waited at the pickup point but couldn't find you."
                     ride.cancelledBy == "rider" -> "You cancelled this ride."
                     else -> "This ride was cancelled."
                 },
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge, color = colors.muted,
             )
-            PrimaryButton("OK", loading = false, onClick = vm::finishRide)
+            BigButton("OK", loading = false, onClick = vm::finishRide)
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -492,8 +603,8 @@ private fun ColumnScope.FinishedPanel(ride: Ride, loading: Boolean, vm: HomeView
 private fun SearchOverlay(s: HomeState, vm: HomeViewModel) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.statusBarsPadding().padding(12.dp)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.statusBarsPadding().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::closeSearch) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
                 TextField(
@@ -501,13 +612,19 @@ private fun SearchOverlay(s: HomeState, vm: HomeViewModel) {
                     onValueChange = vm::onQuery,
                     placeholder = { Text(if (s.searchTarget == SearchTarget.PICKUP) "Pickup point, e.g. Main Mall" else "Where to? e.g. Game City") },
                     singleLine = true,
-                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    textStyle = MaterialTheme.typography.titleSmall,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).focusRequester(focus).shadow(2.dp, RoundedCornerShape(16.dp)),
                 )
             }
-            if (s.searchLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-            LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            if (s.searchLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
+            LazyColumn(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 if (s.searchTarget == SearchTarget.PICKUP && s.myLocation != null && s.query.isBlank()) {
                     item { ResultRow(Place(s.myLocation, "Current location")) { vm.chooseResult(Place(s.myLocation, "Current location")) } }
                 }
@@ -527,22 +644,29 @@ private fun SearchOverlay(s: HomeState, vm: HomeViewModel) {
 
 @Composable
 private fun ResultRow(place: Place, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = Theme.colors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(colors.surfaceAlt), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Place, null, tint = colors.ink, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(place.name, style = MaterialTheme.typography.bodyLarge)
-            place.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(place.name, style = MaterialTheme.typography.titleSmall)
+            place.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted) }
         }
     }
 }
 
-/** Shown instead of the map when the build has no Maps API key */
+/** Shown instead of the map when the build has no map style (and in screen tests) */
 @Composable
 private fun NoMap(s: HomeState) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    val colors = Theme.colors
+    Box(Modifier.fillMaxSize().background(colors.surfaceAlt), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+            Icon(Icons.Filled.Place, null, tint = colors.accent, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(8.dp))
             val driver = s.driverLocation
             val pickup = s.ride?.pickup
@@ -552,7 +676,7 @@ private fun NoMap(s: HomeState) {
                         "Driver is ${Format.distance(haversine(driver, LatLng(pickup.lat, pickup.lng)).toInt())} away"
                     else -> "Map not available in this test version"
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium, color = colors.ink,
             )
         }
     }

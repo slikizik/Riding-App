@@ -21,8 +21,8 @@ class CarIconTest {
         assertEquals(66, bmp.width)
         assertEquals(132, bmp.height)
         // Body colour in the middle, windscreen near the front, clear corner
-        assertEquals(Color.parseColor("#0B5FA5"), bmp.getPixel(33, 70))
-        assertEquals(Color.parseColor("#BFE3FF"), bmp.getPixel(33, 40))
+        assertEquals(Color.parseColor("#B4441E"), bmp.getPixel(33, 70))
+        assertEquals(Color.parseColor("#DDEFFA"), bmp.getPixel(33, 40))
         assertTrue(Color.alpha(bmp.getPixel(0, 0)) < 255)
         // Saved for a visual check
         System.getenv("CAR_ICON_OUT")?.let { File(it).outputStream().use { o -> bmp.compress(Bitmap.CompressFormat.PNG, 100, o) } }

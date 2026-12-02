@@ -1,6 +1,11 @@
 package bw.ridingapp.core.ui.auth
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import bw.ridingapp.core.ui.theme.ThemePickerDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,16 +61,20 @@ fun AuthScreen(
     LaunchedEffect(s.step) { if (s.step == AuthStep.DONE) onSignedIn() }
     var showServer by remember { mutableStateOf(false) }
 
+    var showThemes by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         if (s.step == AuthStep.CODE) {
             IconButton(onClick = vm::back) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
         } else {
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(40.dp))
         }
-        Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        // Brand mark
+        Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(18.dp), modifier = Modifier.size(60.dp)) {
+            Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(14.dp))
+        }
 
         when (s.step) {
             AuthStep.PHONE -> {
@@ -79,6 +88,8 @@ fun AuthScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { vm.sendCode() }),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ErrorText(s.error)
@@ -96,6 +107,8 @@ fun AuthScreen(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 8.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 ErrorText(s.error)
@@ -114,6 +127,8 @@ fun AuthScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { vm.saveName() }),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ErrorText(s.error)
@@ -123,11 +138,16 @@ fun AuthScreen(
 
         Spacer(Modifier.weight(1f))
         if (s.step == AuthStep.PHONE) {
-            TextButton(onClick = { showServer = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Server: ${vm.serverUrl.ifBlank { "not set" }}", style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showThemes = true }) { Text("Colour theme", style = MaterialTheme.typography.bodySmall) }
+                Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { showServer = true }) {
+                    Text("Server: ${vm.serverUrl.ifBlank { "not set" }}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
             }
         }
     }
+    if (showThemes) ThemePickerDialog(onDismiss = { showThemes = false })
 
     if (showServer) ServerDialog(vm.serverUrl, onDismiss = { showServer = false }) {
         vm.setServerUrl(it)
@@ -135,10 +155,19 @@ fun AuthScreen(
     }
 }
 
+/** Text fields: white cards on the warm background, accent outline when typing */
+@Composable
+fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+)
+
 @Composable
 private fun Title(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(title, style = MaterialTheme.typography.headlineLarge)
         Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -150,9 +179,14 @@ fun ErrorText(error: String?) {
 
 @Composable
 fun PrimaryButton(text: String, loading: Boolean, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.fillMaxWidth().height(54.dp)) {
-        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        else Text(text, style = MaterialTheme.typography.titleMedium)
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth().height(60.dp),
+    ) {
+        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+        else Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 18.sp))
     }
 }
 

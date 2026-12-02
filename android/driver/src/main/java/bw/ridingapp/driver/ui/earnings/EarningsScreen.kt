@@ -1,6 +1,7 @@
 package bw.ridingapp.driver.ui.earnings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,10 +65,10 @@ fun EarningsScreen(api: () -> DriverApi, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Earnings and trips", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Earnings and trips", style = MaterialTheme.typography.headlineSmall)
         }
         val d = data
         when {
@@ -87,7 +88,7 @@ fun EarningsScreen(api: () -> DriverApi, onBack: () -> Unit) {
                     Text("Recent trips", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 if (d.trips.isEmpty()) item { Text("No trips yet.", Modifier.padding(16.dp)) }
-                items(d.trips) { TripRow(it); HorizontalDivider() }
+                items(d.trips) { Box(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) { TripRow(it) } }
             }
         }
     }
@@ -95,11 +96,11 @@ fun EarningsScreen(api: () -> DriverApi, onBack: () -> Unit) {
 
 @Composable
 private fun SummaryCard(title: String, e: Earnings, modifier: Modifier) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
+    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(Format.money(e.net), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("${e.rides} trips", style = MaterialTheme.typography.bodySmall)
+            Text(Format.money(e.net), style = MaterialTheme.typography.headlineMedium)
+            Text("${e.rides} trip${if (e.rides == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall)
             Text("Fares ${Format.money(e.gross)}", style = MaterialTheme.typography.bodySmall)
             Text("Commission ${Format.money(e.commission)}", style = MaterialTheme.typography.bodySmall)
         }
@@ -113,6 +114,7 @@ private fun TripRow(r: Ride) {
     val date = r.requestedAt?.let {
         runCatching { OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.systemDefault()).format(dateFormat) }.getOrNull()
     }
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(r.dropoff.address ?: "Trip", style = MaterialTheme.typography.bodyLarge)
@@ -121,6 +123,7 @@ private fun TripRow(r: Ride) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(if (r.status == RideStatus.COMPLETED) Format.money(r.fare, r.currency) else "—", fontWeight = FontWeight.SemiBold)
+        Text(if (r.status == RideStatus.COMPLETED) Format.money(r.fare, r.currency) else "—", style = MaterialTheme.typography.titleSmall)
+    }
     }
 }
